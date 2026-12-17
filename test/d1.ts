@@ -19,7 +19,7 @@ class Stmt {
 }
 export function memoryD1(): D1Database {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(fileURLToPath(import.meta.url).replace(/d1\.ts$/, 'schema.sql'), 'utf8'));
+  db.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/d1\.ts$/, 'schema.sql'), 'utf8'));
   const d1 = {
     prepare: (sql: string) => new Stmt(db, sql),
     batch: async (stmts: Stmt[]) => {

@@ -36,7 +36,7 @@ Never edit the copy: change this repository, run its tests, then copy again into
 npm test
 ```
 
-Tests run on an in-memory database (`node:sqlite`) with Potluck's schema (`test/schema.sql`).
+Tests run on an in-memory database (`node:sqlite`) with Potluck's schema (`schema.sql`, also copied into each app: `commun/schema.sql`).
 
 ## License
 

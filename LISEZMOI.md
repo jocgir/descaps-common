@@ -36,7 +36,7 @@ On ne modifie jamais la copie : on modifie ce dépôt, on lance ses tests, puis 
 npm test
 ```
 
-Les tests tournent sur une base en mémoire (`node:sqlite`) avec le schéma de Potluck (`test/schema.sql`).
+Les tests tournent sur une base en mémoire (`node:sqlite`) avec le schéma de Potluck (`schema.sql`, copié aussi dans chaque app : `commun/schema.sql`).
 
 ## Licence
 

@@ -1,4 +1,4 @@
--- La base des groupes (celle de Potluck), pour les tests du code commun. Copie de potluck/schema.sql.
+-- La base des groupes : le schéma de Potluck (copie de potluck/schema.sql). Le code commun et les tests des apps s’en servent.
 
 CREATE TABLE IF NOT EXISTS groups (
   id TEXT PRIMARY KEY,
