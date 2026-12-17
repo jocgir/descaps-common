@@ -1,0 +1,16 @@
+{
+  "name": "descaps-commun",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "Le code commun des apps de descaps.ca : les groupes, leurs membres, couples et familles.",
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}
