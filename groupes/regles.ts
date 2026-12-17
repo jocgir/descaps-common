@@ -27,7 +27,7 @@ export async function membership(db: D1Database, a: Account, groupId: string): P
   const m = await db.prepare(`SELECT m.* FROM members m WHERE m.group_id=?3 AND m.active=1 AND ${MINE} ORDER BY (m.account_id=?1) DESC LIMIT 1`)
     .bind(a.id, a.email, groupId).first<MemberRow>();
   if (!m) return refuse(403, 'Tu ne fais pas partie de ce groupe. Demande une invitation à son organisateur.');
-  const g = await db.prepare('SELECT id, name, created, created_by FROM groups WHERE id=?').bind(groupId).first<GroupRow>();
+  const g = await db.prepare('SELECT * FROM groups WHERE id=?').bind(groupId).first<GroupRow>();
   if (!g) return refuse(404, 'Ce groupe n\'existe plus');
   return { m, g };
 }
