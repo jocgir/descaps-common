@@ -6,17 +6,12 @@
 // Un groupe a un propriétaire (le compte qui l'a créé, groups.created_by) et des gestionnaires (members.is_admin),
 // les mêmes dans toutes les apps. Seul le propriétaire peut retirer le rôle de gestionnaire au propriétaire,
 // le désactiver ou le retirer du groupe.
-import { refuse, now, rid, clip, normEmail, validEmail, marks } from './outils.ts';
+import { refuse, now, rid, clip, normEmail, validEmail, marks, DEFAULT_CATEGORIES } from './outils.ts';
 import { freezePast, familyMap } from './figer.ts';
 import type { Account, Ctx, GroupRow, MemberRow, MemberChange, FamilyChange, GroupView } from './types.ts';
 
 export const MAX_MEMBERS = 200;
 export const MAX_FAMILIES = 20;
-/** Les catégories de plats d'un nouveau groupe : il est prêt pour Potluck, d'où qu'il ait été créé. */
-export const DEFAULT_CATEGORIES: [string, string][] = [
-  ['Entrées', '🥗'], ['Plats principaux', '🍲'], ['Accompagnements', '🥔'], ['Salades', '🥬'],
-  ['Desserts', '🍰'], ['Boissons', '🥤'], ['Autres', '🧺']
-];
 
 // ---------- qui fait partie du groupe, qui le gère ----------
 

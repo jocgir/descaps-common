@@ -17,3 +17,9 @@ export const normEmail = (e: unknown): string => String(e || '').trim().toLowerC
 export const validEmail = (e: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
 /** « ?,?,? » pour une liste SQL. */
 export const marks = (n: number): string => Array(n).fill('?').join(',');
+
+/** Les catégories de plats d'un nouveau groupe : il est prêt pour Potluck, d'où qu'il ait été créé. */
+export const DEFAULT_CATEGORIES: [string, string][] = [
+  ['Entrées', '🥗'], ['Plats principaux', '🍲'], ['Accompagnements', '🥔'], ['Salades', '🥬'],
+  ['Desserts', '🍰'], ['Boissons', '🥤'], ['Autres', '🧺']
+];
