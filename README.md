@@ -1,4 +1,4 @@
-# descaps-commun
+# descaps-common
 
 *Français : [LISEZMOI.md](LISEZMOI.md)*
 
@@ -32,7 +32,7 @@ A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, pa
 Each app keeps a copy of the code in `common/groups/` (with `common/schema.sql` and `common/ORIGIN`), so it builds and tests on its own:
 
 ```bash
-node ../descaps-commun/scripts/copy.mjs ../potluck
+node ../descaps-common/scripts/copy.mjs ../potluck
 ```
 
 Never edit the copy: change this repository, run its tests, then copy again into each app. Each app's tests check that its copy is up to date (`copy.mjs <app> --check`) when this repository sits next to it.

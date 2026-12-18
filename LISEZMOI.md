@@ -1,4 +1,4 @@
-# descaps-commun
+# descaps-common
 
 *English: [README.md](README.md)*
 
@@ -32,7 +32,7 @@ Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key
 Chaque app garde une copie du code dans `common/groups/` (avec `common/schema.sql` et `common/ORIGIN`), pour se construire et se tester seule :
 
 ```bash
-node ../descaps-commun/scripts/copy.mjs ../potluck
+node ../descaps-common/scripts/copy.mjs ../potluck
 ```
 
 On ne modifie jamais la copie : on modifie ce dépôt, on lance ses tests, puis on recopie dans chaque app. Les tests de chaque app vérifient que sa copie est à jour (`copy.mjs <app> --check`) quand ce dépôt est à côté.
