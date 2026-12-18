@@ -13,22 +13,29 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 
 ## Contents
 
-- `groupes/regles.ts`: membership, members, couples, parents, families, name, creation, reading a group;
-- `groupes/figer.ts`: guest lists of past meals, frozen before a change;
-- `groupes/audience.ts`: who is invited to a meal (pure rules);
-- `groupes/types.ts`, `groupes/outils.ts`; `groupes/index.ts` exports everything.
+- `groups/rules.ts`: membership, members, couples, parents, families, name, creation, reading a group;
+- `groups/freeze.ts`: guest lists of past meals, frozen before a change;
+- `groups/audience.ts`: who is invited to a meal (pure rules);
+- `groups/messages.ts`: every user-facing text, in French and English;
+- `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports everything.
 
-A refusal is thrown as `Refus(status, message)`; each app returns it as JSON.
+Code, comments and names are in English; only LISEZMOI.md is in French.
+
+## Languages
+
+The apps are multilingual: no sentence lives in the code, only a message key. `groups/messages.ts` holds the `fr` and `en` catalogs (every key in both), `message(key, params, lang)` (French fallback) and `pickLang(req)`, which every app uses to choose the language of a request: the `lang` cookie (`fr` or `en`) first, then `Accept-Language`, else French.
+
+A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, params?)`; each app returns it as JSON with `refusal.text(lang)`. Guest-list labels (`audienceText(audience, families, lang)`) and the default dish categories of a new group (`defaultCategories(lang)`, used by `createGroup(db, account, body, lang)` and `newGroupStmts({ …, lang })`) follow the language too.
 
 ## In an app
 
-Each app keeps a copy of the code in `commun/groupes/` (with `commun/ORIGINE`), so it builds and tests on its own:
+Each app keeps a copy of the code in `common/groups/` (with `common/schema.sql` and `common/ORIGIN`), so it builds and tests on its own:
 
 ```bash
-node ../descaps-commun/scripts/copier.mjs ../potluck
+node ../descaps-commun/scripts/copy.mjs ../potluck
 ```
 
-Never edit the copy: change this repository, run its tests, then copy again into each app. Each app's tests check that its copy is up to date when this repository sits next to it.
+Never edit the copy: change this repository, run its tests, then copy again into each app. Each app's tests check that its copy is up to date (`copy.mjs <app> --check`) when this repository sits next to it.
 
 ## Tests
 
@@ -36,7 +43,7 @@ Never edit the copy: change this repository, run its tests, then copy again into
 npm test
 ```
 
-Tests run on an in-memory database (`node:sqlite`) with Potluck's schema (`schema.sql`, also copied into each app: `commun/schema.sql`).
+Tests run on an in-memory database (`node:sqlite`) with Potluck's schema (`schema.sql`, also copied into each app: `common/schema.sql`).
 
 ## License
 
