@@ -1,0 +1,13 @@
+{
+  // Compiles groups/ to dist/ (JavaScript + type declarations) for the apps that depend on this package.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "outDir": "dist",
+    "rootDir": "groups",
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": ["groups/**/*"]
+}

@@ -1,4 +1,4 @@
--- The group database: Potluck's schema (a copy of potluck/schema.sql). The shared code and the apps' tests use it.
+-- The group database: the one schema of Potluck's database, shared with Pigeon. Potluck creates its database from it; the tests of this package and of both apps use it.
 
 CREATE TABLE IF NOT EXISTS groups (
   id TEXT PRIMARY KEY,

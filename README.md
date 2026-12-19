@@ -29,13 +29,19 @@ A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, pa
 
 ## In an app
 
-Each app keeps a copy of the code in `common/groups/` (with `common/schema.sql` and `common/ORIGIN`), so it builds and tests on its own:
+Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
-```bash
-node ../descaps-common/scripts/copy.mjs ../potluck
+```json
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.0.0" }
 ```
 
-Never edit the copy: change this repository, run its tests, then copy again into each app. Each app's tests check that its copy is up to date (`copy.mjs <app> --check`) when this repository sits next to it.
+```ts
+import { createGroup, pickLang, Refusal } from 'descaps-common';
+```
+
+`npm install` builds the package (`prepare` compiles `groups/` to `dist/`). The group database's schema ships with it: `node_modules/descaps-common/schema.sql` is the one schema of Potluck's database, used by Potluck to create it and by both apps' tests.
+
+To release a change: merge it here, tag a new version (`git tag v1.1.0 && git push --tags`), then bump the tag in each app's `package.json`. To try an unreleased change in an app, run `npm link ../descaps-common` there.
 
 ## Tests
 
@@ -43,7 +49,7 @@ Never edit the copy: change this repository, run its tests, then copy again into
 npm test
 ```
 
-Tests run on an in-memory database (`node:sqlite`) with Potluck's schema (`schema.sql`, also copied into each app: `common/schema.sql`).
+Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`.
 
 ## License
 
