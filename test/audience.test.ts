@@ -59,13 +59,13 @@ test('dependsOnFamilies: only fixed lists are safe from family changes', () => {
   assert.equal(dependsOnFamilies(ev(fixedList(['a', 'b']))), false);
 });
 
-test('audienceText: short label for the guest list, French by default', () => {
+test('audienceText: short label for the guest list, in French', () => {
   const families = [{ id: 'famA', name: 'Famille A' }, { id: 'famC', name: 'Famille C' }];
   assert.equal(audienceText(null, families), null);
-  assert.equal(audienceText(fixedList(['a']), families), '1 personne');
-  assert.equal(audienceText(fixedList(['a', 'b', 'c']), families), '3 personnes');
-  assert.equal(audienceText({ all: false, families: ['famA', 'famC'], add: ['x', 'y'], remove: [] }, families), 'Famille A et Famille C + 2 personnes');
-  assert.equal(audienceText({ all: true, families: [], add: [], remove: ['bob'] }, families), 'Tout le groupe (sauf 1)');
+  assert.equal(audienceText(fixedList(['a']), families, 'fr'), '1 personne');
+  assert.equal(audienceText(fixedList(['a', 'b', 'c']), families, 'fr'), '3 personnes');
+  assert.equal(audienceText({ all: false, families: ['famA', 'famC'], add: ['x', 'y'], remove: [] }, families, 'fr'), 'Famille A et Famille C + 2 personnes');
+  assert.equal(audienceText({ all: true, families: [], add: [], remove: ['bob'] }, families, 'fr'), 'Tout le groupe (sauf 1)');
 });
 
 test('audienceText: in English', () => {

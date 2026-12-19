@@ -24,12 +24,12 @@ Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en f
 
 ## Langues
 
-Les apps sont multilingues : aucune phrase ne vit dans le code, seulement une clé de message. Les phrases sont des catalogues JSON, un fichier par langue (`locales/<langue>.json`), au format ICU MessageFormat (`{name}`, `{n, plural, one {# personne} other {# personnes}}`, `{x, select, …}`). Les langues sont le français (par défaut et en repli), l'anglais, l'espagnol, le portugais, l'allemand, l'italien, le chinois et le japonais (`LANGS`, `LANG_NAMES`).
+Les apps sont multilingues : aucune phrase ne vit dans le code, seulement une clé de message. Les phrases sont des catalogues JSON, un fichier par langue (`locales/<langue>.json`), au format ICU MessageFormat (`{name}`, `{n, plural, one {# personne} other {# personnes}}`, `{x, select, …}`). Les langues sont le français (la source : les catalogues s'écrivent d'abord en français), l'anglais, l'espagnol, le portugais, l'allemand, l'italien, le chinois, le japonais, le russe, le coréen, l'hindi et le créole haïtien (`LANGS`, `LANG_NAMES`). Les dates et les nombres du créole haïtien suivent le français d'Haïti (`fr-HT`), car Intl a peu de données pour lui. Les langues écrites de droite à gauche (arabe, hébreu, ourdou) demanderaient aussi que la mise en page des pages suive `dir`.
 
 `i18n/` est le seul moteur de langues de toutes les apps, côté serveur comme dans les pages (`descaps-common/i18n` pour une page) :
 
-- `pickLang(req)` et `pageLang(cookie, navigator.languages)` choisissent la langue : le témoin `lang` d'abord (`langCookie(lang, domain)` le pose pour tout le domaine), puis les langues du navigateur, sinon le français ;
-- `createI18n(catalogs)` donne `t(lang, key, params)` ; le type des clés vient du catalogue français, donc une clé erronée ne passe pas la vérification de types ;
+- `pickLang(req)` et `pageLang(cookie, navigator.languages)` choisissent la langue : le témoin `lang` d'abord (`langCookie(lang, domain)` le pose pour tout le domaine), puis le choix de la personne gardé dans son compte (`accountLang(db, id)`, enregistré par `setAccountLang` ; il la suit sur un autre appareil et dans l'autre app), puis les langues du navigateur, sinon l'anglais ;
+- `createI18n(catalogs)` donne `t(lang, key, params)`, avec repli sur l'anglais puis le français quand un catalogue n'a pas une clé ; le type des clés vient du catalogue français, donc une clé erronée ne passe pas la vérification de types ;
 - `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` passent par `Intl` ;
 - `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) liste ce qui manque à des catalogues : une clé absente d'une langue, une clé inconnue en français, de l'ICU invalide, d'autres arguments qu'en français. Les tests de chaque dépôt l'appellent sur ses propres catalogues.
 
@@ -42,7 +42,7 @@ Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.1.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.2.0" }
 ```
 
 ```ts
@@ -52,6 +52,10 @@ import { createGroup, pickLang, Refusal } from 'descaps-common';
 `npm install` construit le paquet (`prepare` compile `groups/` dans `dist/`). Le schéma de la base des groupes vient avec : `node_modules/descaps-common/schema.sql` est le seul schéma de la base de Potluck, utilisé par Potluck pour la créer et par les tests des deux apps.
 
 Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (`git tag v1.1.0 && git push --tags`), puis changer l'étiquette dans le `package.json` de chaque app. Pour essayer un changement pas encore publié dans une app, lancer `npm link ../descaps-common` dans l'app.
+
+## Changements de base
+
+`schema.sql` crée une nouvelle base. `migrations/` contient ce qu'il faut à une base existante, à lancer une fois sur celle de Potluck : `0001-account-lang.sql` (1.2.0) ajoute `accounts.lang`.
 
 ## Tests
 

@@ -19,11 +19,14 @@ test('catalogs: every key the rules refuse with exists', () => {
   for (const k of used) assert.ok(k in MESSAGES.fr, `${k} is in the catalogs`);
 });
 
-test('message: params, language, French fallback', () => {
-  assert.equal(message('group.full', { max: 200 }), 'Ce groupe a atteint 200 membres');
+test('message: params, language, English then French fallback', () => {
+  assert.equal(message('group.full', { max: 200 }, 'fr'), 'Ce groupe a atteint 200 membres');
   assert.equal(message('group.full', { max: 200 }, 'en'), 'This group has reached 200 members');
   assert.equal(message('group.full', { max: 200 }, 'de'), 'Diese Gruppe hat 200 Mitglieder erreicht');
-  assert.equal(message('member.notFound', {}, 'xx' as never), 'Membre introuvable');
+  assert.equal(message('member.notFound', {}, 'xx' as never), 'Member not found');
+  assert.equal(message('group.full', { max: 200 }), 'This group has reached 200 members', 'English by default');
+  assert.equal(message('audience.people', { n: 3 }, 'ht'), '3 moun');
+  assert.equal(message('audience.people', { n: 3 }, 'ru'), '3 человека');
   assert.equal(message('member.emailTaken', {}, 'en'), 'This email is already used by {name}', 'a missing param leaves the raw text');
   assert.equal(message('audience.people', { n: 1 }, 'es'), '1 persona');
   assert.equal(message('audience.people', { n: 4 }, 'ja'), '4 人');

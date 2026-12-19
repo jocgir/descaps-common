@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: groups, their members, couples and families.",
@@ -26,7 +26,8 @@
     "i18n",
     "schema.sql",
     "tsconfig.json",
-    "tsconfig.build.json"
+    "tsconfig.build.json",
+    "migrations"
   ],
   "scripts": {
     "prepare": "tsc -p tsconfig.build.json",

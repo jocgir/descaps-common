@@ -24,12 +24,12 @@ Code, comments and names are in English; only LISEZMOI.md is in French.
 
 ## Languages
 
-The apps are multilingual: no sentence lives in the code, only a message key. The sentences are JSON catalogs, one file per language (`locales/<lang>.json`), in ICU MessageFormat (`{name}`, `{n, plural, one {# person} other {# people}}`, `{x, select, …}`). The languages are French (the default and the fallback), English, Spanish, Portuguese, German, Italian, Chinese and Japanese (`LANGS`, `LANG_NAMES`).
+The apps are multilingual: no sentence lives in the code, only a message key. The sentences are JSON catalogs, one file per language (`locales/<lang>.json`), in ICU MessageFormat (`{name}`, `{n, plural, one {# person} other {# people}}`, `{x, select, …}`). The languages are French (the source: catalogs are written in French first), English, Spanish, Portuguese, German, Italian, Chinese, Japanese, Russian, Korean, Hindi and Haitian Creole (`LANGS`, `LANG_NAMES`). Haitian Creole's dates and numbers follow Haiti's French (`fr-HT`), as Intl has little data for it. Languages written right to left (Arabic, Hebrew, Urdu) would also need the pages' layout to follow `dir`.
 
 `i18n/` is the one i18n runtime of every app, server and pages alike (`descaps-common/i18n` for a page):
 
-- `pickLang(req)` and `pageLang(cookie, navigator.languages)` choose the language: the `lang` cookie first (`langCookie(lang, domain)` sets it for the whole domain), then the browser's languages, else French;
-- `createI18n(catalogs)` gives `t(lang, key, params)`; a key's type comes from the French catalog, so a wrong key does not typecheck;
+- `pickLang(req)` and `pageLang(cookie, navigator.languages)` choose the language: the `lang` cookie first (`langCookie(lang, domain)` sets it for the whole domain), then the person's choice kept on their account (`accountLang(db, id)`, saved by `setAccountLang`; it follows them to another device and app), then the browser's languages, else English;
+- `createI18n(catalogs)` gives `t(lang, key, params)`, falling back to English, then French, when a catalog lacks a key; a key's type comes from the French catalog, so a wrong key does not typecheck;
 - `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` format through `Intl`;
 - `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) lists what a set of catalogs lacks: a key missing in a language, a key unknown in French, invalid ICU, other arguments than in French. Each repository's tests call it on its own catalogs.
 
@@ -42,7 +42,7 @@ A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, pa
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.1.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.2.0" }
 ```
 
 ```ts
@@ -52,6 +52,10 @@ import { createGroup, pickLang, Refusal } from 'descaps-common';
 `npm install` builds the package (`prepare` compiles `groups/` to `dist/`). The group database's schema ships with it: `node_modules/descaps-common/schema.sql` is the one schema of Potluck's database, used by Potluck to create it and by both apps' tests.
 
 To release a change: merge it here, tag a new version (`git tag v1.1.0 && git push --tags`), then bump the tag in each app's `package.json`. To try an unreleased change in an app, run `npm link ../descaps-common` there.
+
+## Database changes
+
+`schema.sql` creates a new database. `migrations/` holds what an existing database needs, to run once on Potluck's: `0001-account-lang.sql` (1.2.0) adds `accounts.lang`.
 
 ## Tests
 
