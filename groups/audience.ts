@@ -1,6 +1,7 @@
 // Who is invited to a meal, and who was at a past one. Pure rules, shared by Potluck and every app that changes its groups.
 // The stored format (events.audience) is unchanged: JSON of Audience, or NULL for the whole group.
-import { message, DEFAULT_LANG, type Lang } from './messages.ts';
+import { message } from './messages.ts';
+import { DEFAULT_LANG, formatList, type Lang } from '../i18n/index.ts';
 
 /** A meal's guest list: the whole group (`all`) or some families, plus or minus named people. */
 export interface Audience {
@@ -91,7 +92,7 @@ export function dependsOnFamilies(ev: EventLike): boolean {
   return !a || a.all || a.families.length > 0;
 }
 
-const people = (n: number, lang: Lang) => message(n > 1 ? 'audience.people.other' : 'audience.people.one', { n }, lang);
+const people = (n: number, lang: Lang) => message('audience.people', { n }, lang);
 
 /**
  * A short label for a guest list: "Gagnon family", "Tremblay family + 2 people", "3 people"; null = the whole group.
@@ -100,8 +101,9 @@ const people = (n: number, lang: Lang) => message(n > 1 ? 'audience.people.other
 export function audienceText(a: Audience | null, families: FamilyName[], lang: Lang = DEFAULT_LANG): string | null {
   if (!a) return null;
   if (!a.all && !a.families.length) return people(a.add.length, lang);
-  const names = a.all ? [message('audience.wholeGroup', {}, lang)] : a.families.map(id => families.find(f => f.id === id)?.name).filter(Boolean);
-  const plus = a.add.length, minus = a.remove.length;
-  return (names.join(message('audience.and', {}, lang)) || message('audience.somePeople', {}, lang))
-    + (plus ? ` + ${people(plus, lang)}` : '') + (minus ? message('audience.except', { n: minus }, lang) : '');
+  const names = a.all ? [message('audience.wholeGroup', {}, lang)] : a.families.map(id => families.find(f => f.id === id)?.name).filter((x): x is string => !!x);
+  let text = names.length ? formatList(lang, names) : message('audience.somePeople', {}, lang);
+  if (a.add.length) text = message('audience.plus', { text, people: people(a.add.length, lang) }, lang);
+  if (a.remove.length) text = message('audience.except', { text, n: a.remove.length }, lang);
+  return text;
 }

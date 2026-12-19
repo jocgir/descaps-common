@@ -1,5 +1,6 @@
 // Small dependency-free helpers: refusals, ids, text.
-import { message, DEFAULT_LANG, type Lang, type MessageKey, type Params } from './messages.ts';
+import { message, type MessageKey } from './messages.ts';
+import { DEFAULT_LANG, type Lang, type Params } from '../i18n/index.ts';
 
 /**
  * A refusal to show the person (HTTP status and message key). The apps return it as JSON, with

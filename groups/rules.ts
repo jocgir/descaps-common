@@ -8,7 +8,7 @@
 // remove them from the group.
 import { refuse, now, rid, clip, normEmail, validEmail, placeholders, defaultCategories } from './utils.ts';
 import { freezePast, familyMap } from './freeze.ts';
-import { DEFAULT_LANG, type Lang } from './messages.ts';
+import { DEFAULT_LANG, type Lang } from '../i18n/index.ts';
 import type { Account, Ctx, GroupRow, MemberRow, MemberChange, FamilyChange, GroupView } from './types.ts';
 
 export const MAX_MEMBERS = 200;

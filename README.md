@@ -16,8 +16,9 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/rules.ts`: membership, members, couples, parents, families, name, creation, reading a group;
 - `groups/freeze.ts`: guest lists of past meals, frozen before a change;
 - `groups/audience.ts`: who is invited to a meal (pure rules);
-- `groups/messages.ts`: every user-facing text, in French and English;
-- `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports everything.
+- `groups/messages.ts` and `groups/locales/<lang>.json`: every user-facing text of the group rules;
+- `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
+- `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything.
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
 
@@ -32,7 +33,7 @@ A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, pa
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.0.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.1.0" }
 ```
 
 ```ts

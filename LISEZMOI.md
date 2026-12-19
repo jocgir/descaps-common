@@ -32,7 +32,7 @@ Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.0.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.1.0" }
 ```
 
 ```ts
