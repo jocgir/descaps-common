@@ -13,5 +13,5 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["groupes/**/*", "test/**/*"]
+  "include": ["groups/**/*", "test/**/*"]
 }

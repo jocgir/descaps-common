@@ -1,7 +1,7 @@
-// Unit tests for the guest-list rules (groupes/audience.ts). No server needed.
+// Unit tests for the guest-list rules (groups/audience.ts). No server needed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAud, normalizeAudience, fixedList, isPast, isInvited, isGuest, inPastList, dependsOnFamilies, audienceText, type FamilyMap } from '../groupes/audience.ts';
+import { parseAud, normalizeAudience, fixedList, isPast, isInvited, isGuest, inPastList, dependsOnFamilies, audienceText, type FamilyMap } from '../groups/audience.ts';
 
 const fam: FamilyMap = { alice: ['famA'], bob: ['famA'], carl: ['famC'] };
 const ev = (audience: object | null, date: string | null = '2099-12-24') => ({ audience: audience && JSON.stringify(audience), date });
@@ -59,11 +59,20 @@ test('dependsOnFamilies: only fixed lists are safe from family changes', () => {
   assert.equal(dependsOnFamilies(ev(fixedList(['a', 'b']))), false);
 });
 
-test('audienceText: short French label for the guest list', () => {
+test('audienceText: short label for the guest list, French by default', () => {
   const families = [{ id: 'famA', name: 'Famille A' }, { id: 'famC', name: 'Famille C' }];
   assert.equal(audienceText(null, families), null);
   assert.equal(audienceText(fixedList(['a']), families), '1 personne');
   assert.equal(audienceText(fixedList(['a', 'b', 'c']), families), '3 personnes');
   assert.equal(audienceText({ all: false, families: ['famA', 'famC'], add: ['x', 'y'], remove: [] }, families), 'Famille A et Famille C + 2 personnes');
   assert.equal(audienceText({ all: true, families: [], add: [], remove: ['bob'] }, families), 'Tout le groupe (sauf 1)');
+});
+
+test('audienceText: in English', () => {
+  const families = [{ id: 'famA', name: 'Family A' }, { id: 'famC', name: 'Family C' }];
+  assert.equal(audienceText(fixedList(['a']), families, 'en'), '1 person');
+  assert.equal(audienceText(fixedList(['a', 'b', 'c']), families, 'en'), '3 people');
+  assert.equal(audienceText({ all: false, families: ['famA', 'famC'], add: ['x', 'y'], remove: [] }, families, 'en'), 'Family A and Family C + 2 people');
+  assert.equal(audienceText({ all: true, families: [], add: [], remove: ['bob'] }, families, 'en'), 'The whole group (except 1)');
+  assert.equal(audienceText({ all: false, families: ['gone'], add: [], remove: [] }, families, 'en'), 'Some people');
 });

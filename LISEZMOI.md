@@ -1,4 +1,4 @@
-# descaps-commun
+# descaps-common
 
 *English: [README.md](README.md)*
 
@@ -13,22 +13,29 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 
 ## Contenu
 
-- `groupes/regles.ts` : adhésion, membres, couples, parents, familles, nom, création, lecture d'un groupe ;
-- `groupes/figer.ts` : les listes d'invités des repas passés, figées avant un changement ;
-- `groupes/audience.ts` : qui est invité à un repas (règles pures) ;
-- `groupes/types.ts`, `groupes/outils.ts` ; `groupes/index.ts` exporte tout.
+- `groups/rules.ts` : adhésion, membres, couples, parents, familles, nom, création, lecture d'un groupe ;
+- `groups/freeze.ts` : les listes d'invités des repas passés, figées avant un changement ;
+- `groups/audience.ts` : qui est invité à un repas (règles pures) ;
+- `groups/messages.ts` : tous les textes montrés aux personnes, en français et en anglais ;
+- `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte tout.
 
-Un refus est lancé comme `Refus(statut, message)` ; chaque app le rend en JSON.
+Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en français.
+
+## Langues
+
+Les apps sont multilingues : aucune phrase ne vit dans le code, seulement une clé de message. `groups/messages.ts` contient les catalogues `fr` et `en` (chaque clé dans les deux), `message(key, params, lang)` (repli sur le français) et `pickLang(req)`, que chaque app utilise pour choisir la langue d'une requête : le témoin `lang` (`fr` ou `en`) d'abord, puis `Accept-Language`, sinon le français.
+
+Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key, params?)` ; chaque app le rend en JSON avec `refusal.text(lang)`. Les libellés des listes d'invités (`audienceText(audience, families, lang)`) et les catégories de plats d'un nouveau groupe (`defaultCategories(lang)`, utilisées par `createGroup(db, account, body, lang)` et `newGroupStmts({ …, lang })`) suivent aussi la langue.
 
 ## Dans une app
 
-Chaque app garde une copie du code dans `commun/groupes/` (avec `commun/ORIGINE`), pour se construire et se tester seule :
+Chaque app garde une copie du code dans `common/groups/` (avec `common/schema.sql` et `common/ORIGIN`), pour se construire et se tester seule :
 
 ```bash
-node ../descaps-commun/scripts/copier.mjs ../potluck
+node ../descaps-common/scripts/copy.mjs ../potluck
 ```
 
-On ne modifie jamais la copie : on modifie ce dépôt, on lance ses tests, puis on recopie dans chaque app. Les tests de chaque app vérifient que sa copie est à jour quand ce dépôt est à côté.
+On ne modifie jamais la copie : on modifie ce dépôt, on lance ses tests, puis on recopie dans chaque app. Les tests de chaque app vérifient que sa copie est à jour (`copy.mjs <app> --check`) quand ce dépôt est à côté.
 
 ## Tests
 
@@ -36,7 +43,7 @@ On ne modifie jamais la copie : on modifie ce dépôt, on lance ses tests, puis 
 npm test
 ```
 
-Les tests tournent sur une base en mémoire (`node:sqlite`) avec le schéma de Potluck (`schema.sql`, copié aussi dans chaque app : `commun/schema.sql`).
+Les tests tournent sur une base en mémoire (`node:sqlite`) avec le schéma de Potluck (`schema.sql`, copié aussi dans chaque app : `common/schema.sql`).
 
 ## Licence
 

@@ -1,4 +1,4 @@
-// Une base D1 en mémoire pour les tests, sur node:sqlite : prepare/bind/first/all/run et batch (dans une transaction).
+// An in-memory D1 database for tests, over node:sqlite: prepare/bind/first/all/run and batch (in a transaction).
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
