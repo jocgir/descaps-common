@@ -2,20 +2,26 @@
 // catalogs, and dates, numbers, money and lists through Intl. Code never carries a sentence: only a key and params.
 import { IntlMessageFormat } from 'intl-messageformat';
 
-/** The supported languages, French first (the default and the fallback). Add one here and give it its catalogs. */
-export const LANGS = ['fr', 'en', 'es', 'pt', 'de', 'it', 'zh', 'ja'] as const;
+/** The supported languages. Add one here, in LANG_NAMES and LOCALES, and give it its catalogs. */
+export const LANGS = ['fr', 'en', 'es', 'pt', 'de', 'it', 'zh', 'ja', 'ru', 'ko', 'hi', 'ht'] as const;
 export type Lang = typeof LANGS[number];
-export const DEFAULT_LANG: Lang = 'fr';
+/** The source language: catalogs are written in French first, and every other catalog has its keys. */
+export const SOURCE_LANG: Lang = 'fr';
+/** The language when nothing else tells: neither a choice, nor the account, nor a supported browser language. */
+export const DEFAULT_LANG: Lang = 'en';
 /** The cookie holding the chosen language, shared by every app of the domain. */
 export const LANG_COOKIE = 'lang';
 
 /** Each language in itself, for a language menu. */
 export const LANG_NAMES: Record<Lang, string> = {
-  fr: 'Français', en: 'English', es: 'Español', pt: 'Português', de: 'Deutsch', it: 'Italiano', zh: '中文', ja: '日本語'
+  fr: 'Français', en: 'English', es: 'Español', pt: 'Português', de: 'Deutsch', it: 'Italiano', zh: '中文', ja: '日本語', ru: 'Русский', ko: '한국어', hi: 'हिन्दी', ht: 'Kreyòl ayisyen'
 };
 const LOCALES: Record<Lang, string> = {
-  fr: 'fr-CA', en: 'en-CA', es: 'es', pt: 'pt-BR', de: 'de', it: 'it', zh: 'zh-CN', ja: 'ja'
+  fr: 'fr-CA', en: 'en-CA', es: 'es', pt: 'pt-BR', de: 'de', it: 'it', zh: 'zh-CN', ja: 'ja', ru: 'ru', ko: 'ko', hi: 'hi', ht: 'ht'
 };
+/** For Intl: Haitian Creole has little locale data, so dates and numbers follow Haiti's French. */
+const INTL_LOCALES: Partial<Record<Lang, string>> = { ht: 'fr-HT' };
+const intlLocale = (lang: Lang): string => INTL_LOCALES[lang] ?? LOCALES[lang];
 /** The BCP 47 locale for Intl and `<html lang>`. */
 export const locale = (lang: Lang): string => LOCALES[lang];
 
@@ -43,20 +49,24 @@ export function langFromAccept(accept: string | readonly string[] | null | undef
   return null;
 }
 
-/** The language of a request: the `lang` cookie, then Accept-Language, else French. */
-export const pickLang = (req: Request): Lang =>
-  langFromCookie(req.headers.get('Cookie')) ?? langFromAccept(req.headers.get('Accept-Language')) ?? DEFAULT_LANG;
+/**
+ * The language of a request: the `lang` cookie (this browser's choice), then the account's choice (`accountLang`,
+ * so it follows the person to another device), then Accept-Language, else English.
+ */
+export const pickLang = (req: Request, accountLang?: string | null): Lang =>
+  langFromCookie(req.headers.get('Cookie')) ?? (isLang(accountLang) ? accountLang : null)
+  ?? langFromAccept(req.headers.get('Accept-Language')) ?? DEFAULT_LANG;
 
-/** The language of a page: the `lang` cookie, then the browser's languages, else French. */
-export const pageLang = (cookie: string, languages: readonly string[]): Lang =>
-  langFromCookie(cookie) ?? langFromAccept(languages) ?? DEFAULT_LANG;
+/** The language of a page: the `lang` cookie, then the account's choice, then the browser's languages, else English. */
+export const pageLang = (cookie: string, languages: readonly string[], accountLang?: string | null): Lang =>
+  langFromCookie(cookie) ?? (isLang(accountLang) ? accountLang : null) ?? langFromAccept(languages) ?? DEFAULT_LANG;
 
 /** A Set-Cookie value keeping the language a year, for a whole domain (e.g. descaps.ca) when given. */
 export const langCookie = (lang: Lang, domain?: string): string =>
   `${LANG_COOKIE}=${lang}; Path=/; Max-Age=31536000; SameSite=Lax; Secure${domain ? `; Domain=${domain}` : ''}`;
 
 export type Params = Record<string, string | number | Date>;
-/** One catalog per language: French complete, the others complete in tests, French filling any gap at run time. */
+/** One catalog per language: French complete, the others complete in tests; English, then French fill any gap at run time. */
 export type Catalogs<K extends string> = { fr: Record<K, string> } & { [L in Lang]?: Partial<Record<K, string>> };
 
 /**
@@ -66,12 +76,12 @@ export type Catalogs<K extends string> = { fr: Record<K, string> } & { [L in Lan
 export function createI18n<K extends string>(catalogs: Catalogs<K>) {
   const cache = new Map<string, IntlMessageFormat>();
   function t(lang: Lang, key: K, params: Params = {}): string {
-    const own = catalogs[lang]?.[key];
-    const [text, from] = own !== undefined ? [own, lang] : [catalogs.fr[key], DEFAULT_LANG];
-    if (text === undefined) return key;
+    const from = ([lang, 'en', SOURCE_LANG] as Lang[]).find(l => catalogs[l]?.[key] !== undefined);
+    if (!from) return key;
+    const text = catalogs[from]![key]!;
     const id = `${from}\u0000${key}`;
     let fmt = cache.get(id);
-    if (!fmt) cache.set(id, fmt = new IntlMessageFormat(text, locale(from)));
+    if (!fmt) cache.set(id, fmt = new IntlMessageFormat(text, intlLocale(from)));
     try { return String(fmt.format(params)); } catch { return text; }
   }
   return { t, catalogs, has: (key: string): key is K => key in catalogs.fr };
@@ -81,15 +91,15 @@ export function createI18n<K extends string>(catalogs: Catalogs<K>) {
 const asDate = (d: Date | string): Date => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00`) : new Date(d));
 
 export const formatDate = (lang: Lang, d: Date | string, options: Intl.DateTimeFormatOptions = { dateStyle: 'long' }): string =>
-  new Intl.DateTimeFormat(locale(lang), options).format(asDate(d));
+  new Intl.DateTimeFormat(intlLocale(lang), options).format(asDate(d));
 export const formatNumber = (lang: Lang, n: number, options?: Intl.NumberFormatOptions): string =>
-  new Intl.NumberFormat(locale(lang), options).format(n);
+  new Intl.NumberFormat(intlLocale(lang), options).format(n);
 /** Money, Canadian dollars unless told otherwise; no cents when whole. */
 export const formatMoney = (lang: Lang, amount: number, currency = 'CAD'): string =>
-  new Intl.NumberFormat(locale(lang), { style: 'currency', currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 }).format(amount);
+  new Intl.NumberFormat(intlLocale(lang), { style: 'currency', currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 }).format(amount);
 /** A ratio (0.25) as a percentage. */
 export const formatPercent = (lang: Lang, ratio: number, maximumFractionDigits = 0): string =>
-  new Intl.NumberFormat(locale(lang), { style: 'percent', maximumFractionDigits }).format(ratio);
+  new Intl.NumberFormat(intlLocale(lang), { style: 'percent', maximumFractionDigits }).format(ratio);
 /** "A, B and C" (conjunction) or "A, B or C" (disjunction). */
 export const formatList = (lang: Lang, items: readonly string[], type: Intl.ListFormatType = 'conjunction'): string =>
-  new Intl.ListFormat(locale(lang), { style: 'long', type }).format(items);
+  new Intl.ListFormat(intlLocale(lang), { style: 'long', type }).format(items);

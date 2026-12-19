@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS pending_groups (
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE,                   -- confirmed by a code; NULL if logged in by link only
-  created TEXT NOT NULL
+  created TEXT NOT NULL,
+  lang TEXT                            -- the language the person chose (fr, en…), shared by every app; NULL = the browser's
 );
 
 -- Members of a group. The same person can be a member of several groups.

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryD1, sql, rows } from './d1.ts';
-import {
+import { accountLang, setAccountLang,
   membership, myGroups, addMember, updateMember, updateMemberStmts, removeMember, saveFamilies, renameGroup, createGroup,
   readGroup, newGroupStmts, Refusal, type Ctx
 } from '../groups/index.ts';
@@ -10,7 +10,7 @@ import {
 const T = '2026-01-01T00:00:00.000Z';
 function setup() {
   const db = memoryD1();
-  sql(db, `INSERT INTO accounts VALUES ('acc-jules','jules@x.test','${T}'), ('acc-kim','kim@x.test','${T}'), ('acc-fan','fan@x.test','${T}');
+  sql(db, `INSERT INTO accounts (id,email,created) VALUES ('acc-jules','jules@x.test','${T}'), ('acc-kim','kim@x.test','${T}'), ('acc-fan','fan@x.test','${T}');
     INSERT INTO groups (id,name,created,created_by) VALUES ('G','Family','${T}','acc-jules'), ('H','Office','${T}','acc-fan');
     INSERT INTO members (id,group_id,name,email,account_id,is_admin,active,created) VALUES
       ('jules','G','Jules','jules@x.test','acc-jules',1,1,'${T}'), ('kim','G','Kim','kim@x.test',NULL,1,1,'${T}'),
@@ -107,15 +107,26 @@ test('a refusal carries a key and params, and reads in either language', async (
   const e = await addMember(db, jules, { name: 'Maude', email: 'kim@x.test' }).catch(x => x);
   assert.ok(e instanceof Refusal);
   assert.deepEqual([e.status, e.key, e.params], [409, 'member.emailTaken', { name: 'Kim' }]);
-  assert.equal(e.message, 'Ce courriel est déjà utilisé par Kim');
+  assert.equal(e.message, 'This email is already used by Kim');
+  assert.equal(e.text('fr'), 'Ce courriel est déjà utilisé par Kim');
   assert.equal(e.text('en'), 'This email is already used by Kim');
 });
 
 test('a new group gets its default categories in the creator\'s language', async () => {
   const db = setup();
-  const fr = await createGroup(db, { id: 'acc-kim', email: 'kim@x.test' }, { name: 'Gagnon', memberName: 'Kim' });
+  const fr = await createGroup(db, { id: 'acc-kim', email: 'kim@x.test' }, { name: 'Gagnon', memberName: 'Kim' }, 'fr');
   const en = await createGroup(db, { id: 'acc-kim', email: 'kim@x.test' }, { name: 'Tremblay', memberName: 'Kim' }, 'en');
   const names = (g: string) => rows<{ name: string }>(db, 'SELECT name FROM categories WHERE group_id=? ORDER BY pos', g).map(c => c.name);
   assert.equal(names(fr.id)[0], 'Entrées');
   assert.deepEqual(names(en.id), ['Starters', 'Main dishes', 'Sides', 'Salads', 'Desserts', 'Drinks', 'Other']);
+});
+
+test('the language a person chose stays on their account', async () => {
+  const db = setup();
+  assert.equal(await accountLang(db, 'acc-kim'), null);
+  await setAccountLang(db, 'acc-kim', 'ht');
+  assert.equal(await accountLang(db, 'acc-kim'), 'ht');
+  await setAccountLang(db, 'acc-kim', null);
+  assert.equal(await accountLang(db, 'acc-kim'), null);
+  assert.equal(await accountLang(db, null), null);
 });

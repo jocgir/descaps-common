@@ -5,3 +5,4 @@ export * from './types.ts';
 export * from './audience.ts';
 export * from './freeze.ts';
 export * from './rules.ts';
+export * from './account.ts';
