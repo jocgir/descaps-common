@@ -16,14 +16,24 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/rules.ts`: membership, members, couples, parents, families, name, creation, reading a group;
 - `groups/freeze.ts`: guest lists of past meals, frozen before a change;
 - `groups/audience.ts`: who is invited to a meal (pure rules);
-- `groups/messages.ts`: every user-facing text, in French and English;
-- `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports everything.
+- `groups/messages.ts` and `groups/locales/<lang>.json`: every user-facing text of the group rules;
+- `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
+- `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything.
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
 
 ## Languages
 
-The apps are multilingual: no sentence lives in the code, only a message key. `groups/messages.ts` holds the `fr` and `en` catalogs (every key in both), `message(key, params, lang)` (French fallback) and `pickLang(req)`, which every app uses to choose the language of a request: the `lang` cookie (`fr` or `en`) first, then `Accept-Language`, else French.
+The apps are multilingual: no sentence lives in the code, only a message key. The sentences are JSON catalogs, one file per language (`locales/<lang>.json`), in ICU MessageFormat (`{name}`, `{n, plural, one {# person} other {# people}}`, `{x, select, …}`). The languages are French (the default and the fallback), English, Spanish, Portuguese, German, Italian, Chinese and Japanese (`LANGS`, `LANG_NAMES`).
+
+`i18n/` is the one i18n runtime of every app, server and pages alike (`descaps-common/i18n` for a page):
+
+- `pickLang(req)` and `pageLang(cookie, navigator.languages)` choose the language: the `lang` cookie first (`langCookie(lang, domain)` sets it for the whole domain), then the browser's languages, else French;
+- `createI18n(catalogs)` gives `t(lang, key, params)`; a key's type comes from the French catalog, so a wrong key does not typecheck;
+- `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` format through `Intl`;
+- `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) lists what a set of catalogs lacks: a key missing in a language, a key unknown in French, invalid ICU, other arguments than in French. Each repository's tests call it on its own catalogs.
+
+To add a language: add it to `LANGS`, `LANG_NAMES` and the locales in `i18n/index.ts`, then add its catalog here and in each app; the tests say what is missing.
 
 A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, params?)`; each app returns it as JSON with `refusal.text(lang)`. Guest-list labels (`audienceText(audience, families, lang)`) and the default dish categories of a new group (`defaultCategories(lang)`, used by `createGroup(db, account, body, lang)` and `newGroupStmts({ …, lang })`) follow the language too.
 
@@ -32,7 +42,7 @@ A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, pa
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.0.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.1.0" }
 ```
 
 ```ts

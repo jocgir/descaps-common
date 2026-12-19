@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: groups, their members, couples and families.",
@@ -9,11 +9,21 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./i18n": {
+      "types": "./dist/i18n/index.d.ts",
+      "default": "./dist/i18n/index.js"
+    },
+    "./i18n/check": {
+      "types": "./dist/i18n/check.d.ts",
+      "default": "./dist/i18n/check.js"
+    },
     "./schema.sql": "./schema.sql"
   },
   "files": [
     "dist",
+    "index.ts",
     "groups",
+    "i18n",
     "schema.sql",
     "tsconfig.json",
     "tsconfig.build.json"
@@ -27,5 +37,9 @@
     "@cloudflare/workers-types": "^5.20261214.1",
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "intl-messageformat": "^13.0.0"
   }
 }

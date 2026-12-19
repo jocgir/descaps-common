@@ -1,13 +1,13 @@
 {
-  // Compiles groups/ to dist/ (JavaScript + type declarations) for the apps that depend on this package.
+  // Compiles index.ts, groups/ and i18n/ to dist/ (JavaScript + type declarations) for the apps that depend on this package.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
     "rewriteRelativeImportExtensions": true,
     "outDir": "dist",
-    "rootDir": "groups",
+    "rootDir": ".",
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["groups/**/*"]
+  "include": ["index.ts", "groups/**/*", "i18n/**/*"]
 }

@@ -16,14 +16,24 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/rules.ts` : adhésion, membres, couples, parents, familles, nom, création, lecture d'un groupe ;
 - `groups/freeze.ts` : les listes d'invités des repas passés, figées avant un changement ;
 - `groups/audience.ts` : qui est invité à un repas (règles pures) ;
-- `groups/messages.ts` : tous les textes montrés aux personnes, en français et en anglais ;
-- `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte tout.
+- `groups/messages.ts` et `groups/locales/<langue>.json` : tous les textes des règles des groupes montrés aux personnes ;
+- `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
+- `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout.
 
 Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en français.
 
 ## Langues
 
-Les apps sont multilingues : aucune phrase ne vit dans le code, seulement une clé de message. `groups/messages.ts` contient les catalogues `fr` et `en` (chaque clé dans les deux), `message(key, params, lang)` (repli sur le français) et `pickLang(req)`, que chaque app utilise pour choisir la langue d'une requête : le témoin `lang` (`fr` ou `en`) d'abord, puis `Accept-Language`, sinon le français.
+Les apps sont multilingues : aucune phrase ne vit dans le code, seulement une clé de message. Les phrases sont des catalogues JSON, un fichier par langue (`locales/<langue>.json`), au format ICU MessageFormat (`{name}`, `{n, plural, one {# personne} other {# personnes}}`, `{x, select, …}`). Les langues sont le français (par défaut et en repli), l'anglais, l'espagnol, le portugais, l'allemand, l'italien, le chinois et le japonais (`LANGS`, `LANG_NAMES`).
+
+`i18n/` est le seul moteur de langues de toutes les apps, côté serveur comme dans les pages (`descaps-common/i18n` pour une page) :
+
+- `pickLang(req)` et `pageLang(cookie, navigator.languages)` choisissent la langue : le témoin `lang` d'abord (`langCookie(lang, domain)` le pose pour tout le domaine), puis les langues du navigateur, sinon le français ;
+- `createI18n(catalogs)` donne `t(lang, key, params)` ; le type des clés vient du catalogue français, donc une clé erronée ne passe pas la vérification de types ;
+- `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` passent par `Intl` ;
+- `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) liste ce qui manque à des catalogues : une clé absente d'une langue, une clé inconnue en français, de l'ICU invalide, d'autres arguments qu'en français. Les tests de chaque dépôt l'appellent sur ses propres catalogues.
+
+Pour ajouter une langue : l'ajouter à `LANGS`, `LANG_NAMES` et aux locales dans `i18n/index.ts`, puis ajouter son catalogue ici et dans chaque app ; les tests disent ce qui manque.
 
 Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key, params?)` ; chaque app le rend en JSON avec `refusal.text(lang)`. Les libellés des listes d'invités (`audienceText(audience, families, lang)`) et les catégories de plats d'un nouveau groupe (`defaultCategories(lang)`, utilisées par `createGroup(db, account, body, lang)` et `newGroupStmts({ …, lang })`) suivent aussi la langue.
 
@@ -32,7 +42,7 @@ Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.0.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.1.0" }
 ```
 
 ```ts
