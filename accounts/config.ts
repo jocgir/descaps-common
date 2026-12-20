@@ -10,10 +10,11 @@ import { refuse } from '../groups/utils.ts';
  * reset).
  * dev: a local run (DEV=1): without a mail key, emails are only logged and the app may show the code.
  * fetch: how the breached-password check reaches its service (the global fetch; a stand-in in tests).
+ * breachCheck: false skips that check (an app's offline tests); true by default. Never false in production.
  */
-export interface AccountsConfig { db: D1Database; secret: string; dev: boolean; fetch?: typeof fetch }
+export interface AccountsConfig { db: D1Database; secret: string; dev: boolean; fetch?: typeof fetch; breachCheck?: boolean }
 
-export function accountsConfig(db: D1Database | undefined, secret: string | undefined, dev = false, o: { fetch?: typeof fetch } = {}): AccountsConfig {
+export function accountsConfig(db: D1Database | undefined, secret: string | undefined, dev = false, o: { fetch?: typeof fetch; breachCheck?: boolean } = {}): AccountsConfig {
   if (!db || !secret) return refuse(500, 'account.notConfigured');
-  return { db, secret, dev, ...(o.fetch ? { fetch: o.fetch } : {}) };
+  return { db, secret, dev, ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.breachCheck === false ? { breachCheck: false } : {}) };
 }

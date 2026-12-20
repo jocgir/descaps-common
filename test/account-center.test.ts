@@ -109,6 +109,11 @@ test('breached passwords: refused at sign-up, at reset and when changed; a faili
   const r = await startReset(cfg, { email: 'b@x.test', ip: IP });
   await refused(finishReset(cfg, { email: 'b@x.test', code: r!.code, password: 'correct horse battery staple' }), 400, 'account.passwordPwned');
   await finishReset(cfg, { email: 'b@x.test', code: r!.code, password: 'violet tundra ferry' });
+  // breachCheck: false (an app's offline tests): the service is not asked at all.
+  const asked = b.asked.length, off = accountsConfig(db, cfg.secret, true, { fetch: b.fetch, breachCheck: false });
+  const s2 = await startSignIn(off, { email: 'c@x.test', ip: IP }) as { code: string };
+  await finishSignIn(off, { email: 'c@x.test', code: s2.code, password: 'correct horse battery staple' });
+  assert.equal(b.asked.length, asked);
 
   const logs: string[] = [], log = console.log;
   console.log = (...a: unknown[]) => { logs.push(a.join(' ')); };

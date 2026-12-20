@@ -44,7 +44,7 @@ function typedPassword(raw: unknown): string {
 export async function newPassword(cfg: AccountsConfig, raw: unknown, emails: readonly (string | null)[]): Promise<string> {
   const p = typedPassword(raw);
   if (obviousPassword(p, emails)) refuse(400, 'account.passwordObvious');
-  if (await pwnedCount(p, cfg.fetch ?? fetch)) refuse(400, 'account.passwordPwned');
+  if (cfg.breachCheck !== false && await pwnedCount(p, cfg.fetch ?? fetch)) refuse(400, 'account.passwordPwned');
   return p;
 }
 /** The confirmed addresses of an account, for the rules of its new password. */
