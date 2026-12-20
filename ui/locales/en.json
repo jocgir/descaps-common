@@ -28,7 +28,6 @@
   "password.set": "Use this password",
   "password.change": "Change password",
   "password.saved": "Password saved. Your other devices are signed out.",
-  "hint.min": "At least {min} characters",
   "hint.short": "{n, plural, one {# more character} other {# more characters}}",
   "hint.obvious": "Too easy to guess",
   "hint.long": "Too long",

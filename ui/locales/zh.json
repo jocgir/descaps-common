@@ -28,7 +28,6 @@
   "password.set": "使用这个密码",
   "password.change": "更改密码",
   "password.saved": "密码已保存。你的其他设备已退出登录。",
-  "hint.min": "至少 {min} 个字符",
   "hint.short": "还差 {n} 个字符",
   "hint.obvious": "太容易被猜到",
   "hint.long": "太长",

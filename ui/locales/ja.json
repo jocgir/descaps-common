@@ -28,7 +28,6 @@
   "password.set": "このパスワードを使う",
   "password.change": "パスワードを変更",
   "password.saved": "パスワードを保存しました。ほかの端末はログアウトしました。",
-  "hint.min": "{min}文字以上",
   "hint.short": "あと{n}文字",
   "hint.obvious": "推測されやすすぎます",
   "hint.long": "長すぎます",

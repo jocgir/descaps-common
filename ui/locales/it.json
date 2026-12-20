@@ -28,7 +28,6 @@
   "password.set": "Usa questa password",
   "password.change": "Cambia la password",
   "password.saved": "Password salvata. Gli altri tuoi dispositivi sono stati disconnessi.",
-  "hint.min": "Almeno {min} caratteri",
   "hint.short": "{n, plural, one {Ancora # carattere} other {Ancora # caratteri}}",
   "hint.obvious": "Troppo facile da indovinare",
   "hint.long": "Troppo lunga",

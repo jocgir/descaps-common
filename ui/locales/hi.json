@@ -28,7 +28,6 @@
   "password.set": "यह पासवर्ड इस्तेमाल करें",
   "password.change": "पासवर्ड बदलें",
   "password.saved": "पासवर्ड सहेजा गया। आपके दूसरे डिवाइस साइन आउट हो गए।",
-  "hint.min": "कम से कम {min} अक्षर",
   "hint.short": "{n, plural, one {# अक्षर और} other {# अक्षर और}}",
   "hint.obvious": "अनुमान लगाना बहुत आसान",
   "hint.long": "बहुत लंबा",

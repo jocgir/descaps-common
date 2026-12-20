@@ -28,7 +28,6 @@
   "password.set": "Choisir ce mot de passe",
   "password.change": "Changer le mot de passe",
   "password.saved": "Mot de passe enregistré. Vos autres appareils sont déconnectés.",
-  "hint.min": "Au moins {min} caractères",
   "hint.short": "Encore {n, plural, one {# caractère} other {# caractères}}",
   "hint.obvious": "Trop facile à deviner",
   "hint.long": "Trop long",

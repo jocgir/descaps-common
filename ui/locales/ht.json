@@ -28,7 +28,6 @@
   "password.set": "Itilize modpas sa a",
   "password.change": "Chanje modpas la",
   "password.saved": "Modpas la anrejistre. Lòt aparèy ou yo dekonekte.",
-  "hint.min": "Omwen {min} karaktè",
   "hint.short": "{n, plural, one {Toujou # karaktè} other {Toujou # karaktè}}",
   "hint.obvious": "Twò fasil pou devine",
   "hint.long": "Twò long",

@@ -98,7 +98,8 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
   switch (path) {
     case '/emails': {
       const r = await startAddEmail(cfg, a.id, { email: b.email, ip });
-      return view(await o.sendCode('add', r.email, r.code));
+      const { devCode } = await o.sendCode('add', r.email, r.code);
+      return view(devCode ? { devCode } : {});
     }
     case '/emails/confirm': await finishAddEmail(cfg, a.id, { email: b.email, code: b.code }); break;
     case '/emails/primary': await makePrimary(cfg.db, a.id, b.email); break;

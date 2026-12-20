@@ -18,7 +18,8 @@ export interface PasswordHintOptions {
 
 /** What the hint says for a password: its step (0–4, -1 for nothing typed) and its words. */
 export function passwordHintText(password: string, lang: LangChoice, emails: readonly string[] = []): { step: number; text: string } {
-  if (!password) return { step: -1, text: accountText(lang, 'hint.min', { min: PASSWORD_MIN }) };
+  // Nothing typed: the field's own hint already gives the minimum, so the meter stays quiet.
+  if (!password) return { step: -1, text: '' };
   const { score, problem } = passwordStrength(password, emails);
   if (problem === 'short') return { step: Math.min(score, 1), text: accountText(lang, 'hint.short', { n: PASSWORD_MIN - [...password].length }) };
   if (problem === 'obvious') return { step: 0, text: accountText(lang, 'hint.obvious') };

@@ -28,7 +28,6 @@
   "password.set": "이 비밀번호 사용",
   "password.change": "비밀번호 변경",
   "password.saved": "비밀번호를 저장했습니다. 다른 기기는 로그아웃되었습니다.",
-  "hint.min": "{min}자 이상",
   "hint.short": "{n}자 더 필요",
   "hint.obvious": "너무 쉽게 추측됩니다",
   "hint.long": "너무 깁니다",

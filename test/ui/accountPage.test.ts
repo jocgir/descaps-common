@@ -18,7 +18,7 @@ test('« My account » has every text in every language, with the same arguments
 
 test('the password hint: how many characters are missing, then too easy, then its strength', async () => {
   await loadAccountTexts('en');
-  assert.deepEqual(passwordHintText('', 'en'), { step: -1, text: 'At least 12 characters' });
+  assert.deepEqual(passwordHintText('', 'en'), { step: -1, text: '' });
   assert.deepEqual(passwordHintText('plum kettle', 'en'), { step: 1, text: '1 more character' });
   assert.equal(passwordHintText('plum', 'en').text, '8 more characters');
   assert.deepEqual(passwordHintText('Potluck2026!!', 'en'), { step: 0, text: 'Too easy to guess' });

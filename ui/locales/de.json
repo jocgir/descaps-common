@@ -28,7 +28,6 @@
   "password.set": "Dieses Passwort verwenden",
   "password.change": "Passwort ändern",
   "password.saved": "Passwort gespeichert. Deine anderen Geräte sind abgemeldet.",
-  "hint.min": "Mindestens {min} Zeichen",
   "hint.short": "{n, plural, one {Noch # Zeichen} other {Noch # Zeichen}}",
   "hint.obvious": "Zu leicht zu erraten",
   "hint.long": "Zu lang",
