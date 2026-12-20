@@ -88,7 +88,7 @@ Chaque app donne au courriel son propre cadre et son nom (`accountMail(but, { co
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.1" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.0" }
 ```
 
 ```ts

@@ -88,7 +88,7 @@ Each app gives the email its own frame and name (`accountMail(purpose, { code, a
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.1" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.0" }
 ```
 
 ```ts
