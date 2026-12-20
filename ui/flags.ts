@@ -31,6 +31,11 @@ export const FLAGS = {
     + '<path stroke="#fff" stroke-width="4" d="M-5 0l40 20M35 0-5 20"/><path stroke="#c8102e" stroke-width="1.4" d="M-5 0l40 20M35 0-5 20"/>'
     + '<path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/>',
   usa: Array.from({ length: 13 }, (_, i) => rect(i % 2 ? '#fff' : '#b22234', 0, (20 / 13) * i, 30, 20 / 13)).join('') + rect('#3c3b6e', 0, 0, 12, (20 / 13) * 7),
+  // Mexico: the eagle on its cactus, reduced to a brown and green emblem.
+  mexico: pales('#006847', '#fff', '#ce1126') + '<circle fill="#8c5a2b" cx="15" cy="9.6" r="2.1"/><path fill="none" stroke="#006847" stroke-width=".7" d="M12.4 10.8a2.9 2.9 0 0 0 5.2 0"/>',
+  // Portugal: the armillary sphere and the shield, simplified.
+  portugal: rect('#006600', 0, 0, 12, 20) + rect('#ff0000', 12, 0, 18, 20)
+    + '<circle fill="none" stroke="#ffcc00" stroke-width="1.1" cx="12" cy="10" r="3.6"/><path fill="#fff" stroke="#ff0000" stroke-width=".7" d="M10.2 7.9h3.6v2.7a1.8 1.8 0 0 1-3.6 0z"/>',
   spain: bands('#aa151b', '#f1bf00', '#f1bf00', '#aa151b'),
   // Brazil: the rhombus, the globe and its band, without the stars.
   brazil: rect('#009c3b', 0, 0, 30, 20) + '<path fill="#ffdf00" d="M2.5 10 15 1.8 27.5 10 15 18.2z"/><circle fill="#002776" cx="15" cy="10" r="5.2"/>'
@@ -55,10 +60,11 @@ export type Flag = keyof typeof FLAGS;
 
 /**
  * The flag each language (or regional choice) shows. French is the Québec flag, French of France France's, and
- * English Canada's (the apps are made in Québec); Portuguese is Brazil's, as its locale is pt-BR. Also drawn: uk, usa.
+ * English Canada's (the apps are made in Québec); Spanish is Spain's, Portuguese Brazil's (its locale is pt-BR); each
+ * regional choice shows its country's.
  */
 export const FLAG_OF: Record<LangChoice, Flag> = {
-  fr: 'quebec', 'fr-FR': 'france', en: 'canada', es: 'spain', pt: 'brazil', de: 'germany', it: 'italy',
+  fr: 'quebec', 'fr-FR': 'france', 'en-US': 'usa', 'en-GB': 'uk', 'es-MX': 'mexico', 'pt-PT': 'portugal', en: 'canada', es: 'spain', pt: 'brazil', de: 'germany', it: 'italy',
   zh: 'china', ja: 'japan', ru: 'russia', ko: 'korea', hi: 'india', ht: 'haiti',
 };
 

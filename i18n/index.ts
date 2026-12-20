@@ -17,7 +17,7 @@ export const LANG_COOKIE = 'lang';
  * language's catalogs. A choice is what the `lang` cookie holds and what a language menu offers; code that only
  * needs a catalog language reads the base (langOf), and so does an account (it keeps the base language).
  */
-export const VARIANTS = ['fr-FR'] as const;
+export const VARIANTS = ['fr-FR', 'en-US', 'en-GB', 'es-MX', 'pt-PT'] as const;
 export type Variant = typeof VARIANTS[number];
 /** A language, or a regional choice of one. */
 export type LangChoice = Lang | Variant;
@@ -29,11 +29,17 @@ export const LANG_NAMES: Record<Lang, string> = {
   fr: 'Français', en: 'English', es: 'Español', pt: 'Português', de: 'Deutsch', it: 'Italiano', zh: '中文', ja: '日本語', ru: 'Русский', ko: '한국어', hi: 'हिन्दी', ht: 'Kreyòl ayisyen'
 };
 /** Each choice in itself, for a language menu: a language with regional choices names its own region too. */
-export const CHOICE_NAMES: Record<LangChoice, string> = { ...LANG_NAMES, fr: 'Français (Canada)', 'fr-FR': 'Français (France)' };
+export const CHOICE_NAMES: Record<LangChoice, string> = {
+  ...LANG_NAMES, fr: 'Français (Canada)', 'fr-FR': 'Français (France)', en: 'English (Canada)', 'en-US': 'English (United States)',
+  'en-GB': 'English (United Kingdom)', es: 'Español (España)', 'es-MX': 'Español (México)', pt: 'Português (Brasil)', 'pt-PT': 'Português (Portugal)'
+};
 /** The region of each regional choice and of the language it varies, in that language, for a menu that groups them. */
-export const CHOICE_REGIONS: Partial<Record<LangChoice, string>> = { fr: 'Canada', 'fr-FR': 'France' };
+export const CHOICE_REGIONS: Partial<Record<LangChoice, string>> = {
+  fr: 'Canada', 'fr-FR': 'France', en: 'Canada', 'en-US': 'United States', 'en-GB': 'United Kingdom',
+  es: 'España', 'es-MX': 'México', pt: 'Brasil', 'pt-PT': 'Portugal'
+};
 const LOCALES: Record<LangChoice, string> = {
-  'fr-FR': 'fr-FR', fr: 'fr-CA', en: 'en-CA', es: 'es', pt: 'pt-BR', de: 'de', it: 'it', zh: 'zh-CN', ja: 'ja', ru: 'ru', ko: 'ko', hi: 'hi', ht: 'ht'
+  'fr-FR': 'fr-FR', 'en-US': 'en-US', 'en-GB': 'en-GB', 'es-MX': 'es-MX', 'pt-PT': 'pt-PT', fr: 'fr-CA', en: 'en-CA', es: 'es', pt: 'pt-BR', de: 'de', it: 'it', zh: 'zh-CN', ja: 'ja', ru: 'ru', ko: 'ko', hi: 'hi', ht: 'ht'
 };
 /** For Intl: Haitian Creole has little locale data, so dates and numbers follow Haiti's French. */
 const INTL_LOCALES: Partial<Record<LangChoice, string>> = { ht: 'fr-HT' };
@@ -98,10 +104,12 @@ export const pageLang = (cookie: string, languages: readonly string[], accountLa
 export function pageChoice(cookie: string, languages: readonly string[], accountLang?: string | null): LangChoice {
   const chosen = choiceFromCookie(cookie) ?? asChoice(accountLang);
   if (chosen) return chosen;
-  const lang = langFromAccept(languages) ?? DEFAULT_LANG;
-  const first = languages.find(tag => tag.toLowerCase().split('-')[0] === lang);
-  return asChoice(first) ?? lang;
+  return browserChoice(langFromAccept(languages) ?? DEFAULT_LANG, languages);
 }
+
+/** A language as the browser has it: the region of its first tag of that language when it is a choice (en-GB), else the language. */
+export const browserChoice = (lang: Lang, languages: readonly string[]): LangChoice =>
+  asChoice(languages.find(tag => tag.toLowerCase().split('-')[0] === lang)) ?? lang;
 
 /** A Set-Cookie value keeping the language a year, for a whole domain (e.g. descaps.ca) when given. */
 export const langCookie = (lang: LangChoice, domain?: string): string =>

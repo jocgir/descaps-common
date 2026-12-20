@@ -79,7 +79,11 @@ test('checkCatalogs: missing, extra, invalid and mismatched messages', () => {
 
 test('regional choices: fr-FR uses the French catalogs, formats as in France, and reads as fr where a language is needed', () => {
   assert.deepEqual(LANG_CHOICES.slice(0, 3), ['fr', 'fr-FR', 'en']);
-  assert.equal(LANG_CHOICES.length, LANGS.length + 1);
+  assert.deepEqual(LANG_CHOICES.slice(3, 7), ['en-US', 'en-GB', 'es', 'es-MX']);
+  assert.equal(LANG_CHOICES.length, LANGS.length + 5);
+  assert.equal(pageChoice('', ['en-GB', 'fr']), 'en-GB');
+  assert.equal(pageChoice('', ['pt-PT']), 'pt-PT');
+  assert.equal(pageChoice('', ['en-AU']), 'en', 'a region not offered: the language');
   assert.equal(CHOICE_NAMES['fr-FR'], 'Français (France)');
   assert.equal(CHOICE_NAMES.fr, 'Français (Canada)');
   assert.equal(CHOICE_NAMES.de, LANG_NAMES.de);
