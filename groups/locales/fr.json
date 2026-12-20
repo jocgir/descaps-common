@@ -64,5 +64,13 @@
   "mail.reset.subject": "Nouveau mot de passe pour {app}",
   "mail.reset.intro": "Voici le code pour choisir un nouveau mot de passe sur {app} ({host}) :",
   "mail.reset.outro": "Il est valide {minutes} minutes. Il ne vous connecte pas : connectez-vous ensuite avec votre nouveau mot de passe.",
-  "mail.ignore": "Si vous n'avez rien demandé, ignorez ce courriel."
+  "mail.ignore": "Si vous n'avez rien demandé, ignorez ce courriel.",
+  "account.passwordObvious": "Ce mot de passe est trop facile à deviner : il repose sur votre adresse, le nom d'une application, un mot courant, une année ou une suite simple. Ajoutez des mots qui n'ont rien à voir ensemble.",
+  "account.passwordPwned": "Ce mot de passe apparaît dans des fuites de données connues : des pirates l'essaient en premier. Choisissez-en un autre.",
+  "account.signInRequired": "Connectez-vous pour continuer.",
+  "account.langInvalid": "Langue inconnue",
+  "account.imageTooBig": "Cette image est trop lourde (au plus {kb} Ko)",
+  "account.imageType": "Cette image n'est pas dans un format accepté",
+  "account.tooManyImages": "Un compte a au plus {max} images. Retirez-en une d'abord.",
+  "account.imageNotFound": "Cette image n'est pas sur votre compte"
 }

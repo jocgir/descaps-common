@@ -64,5 +64,13 @@
   "mail.reset.subject": "Nova senha para {app}",
   "mail.reset.intro": "Aqui está o código para escolher uma nova senha no {app} ({host}):",
   "mail.reset.outro": "Ele vale por {minutes} minutos. Ele não faz você entrar: depois, entre com sua nova senha.",
-  "mail.ignore": "Se você não pediu nada, ignore este e-mail."
+  "mail.ignore": "Se você não pediu nada, ignore este e-mail.",
+  "account.passwordObvious": "Esta senha é fácil demais de adivinhar: ela se baseia no seu endereço, no nome de um aplicativo, numa palavra comum, num ano ou numa sequência simples. Acrescente palavras que não tenham nada a ver entre si.",
+  "account.passwordPwned": "Esta senha aparece em vazamentos de dados conhecidos: os invasores a testam primeiro. Escolha outra.",
+  "account.signInRequired": "Entre para continuar.",
+  "account.langInvalid": "Idioma desconhecido",
+  "account.imageTooBig": "Esta imagem é pesada demais (no máximo {kb} KB)",
+  "account.imageType": "Esta imagem não está num formato aceito",
+  "account.tooManyImages": "Uma conta tem no máximo {max} imagens. Remova uma primeiro.",
+  "account.imageNotFound": "Esta imagem não está na sua conta"
 }

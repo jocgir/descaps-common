@@ -64,5 +64,13 @@
   "mail.reset.subject": "Nouvo modpas pou {app}",
   "mail.reset.intro": "Men kòd pou chwazi yon nouvo modpas sou {app} ({host}):",
   "mail.reset.outro": "Li valab pandan {minutes} minit. Li pa konekte ou: apre sa, konekte ak nouvo modpas ou.",
-  "mail.ignore": "Si ou pa t mande anyen, pa okipe imèl sa a."
+  "mail.ignore": "Si ou pa t mande anyen, pa okipe imèl sa a.",
+  "account.passwordObvious": "Modpas sa a twò fasil pou devine: li baze sou adrès ou, non yon aplikasyon, yon mo moun itilize souvan, yon ane oswa yon swit senp. Ajoute mo ki pa gen anyen pou wè youn ak lòt.",
+  "account.passwordPwned": "Modpas sa a parèt nan fuit done moun konnen: pirat yo eseye l anvan. Chwazi yon lòt.",
+  "account.signInRequired": "Konekte pou kontinye.",
+  "account.langInvalid": "Lang nou pa konnen",
+  "account.imageTooBig": "Imaj sa a twò lou (pi plis {kb} Ko)",
+  "account.imageType": "Imaj sa a pa nan yon fòma nou aksepte",
+  "account.tooManyImages": "Yon kont gen pi plis {max} imaj. Retire youn anvan.",
+  "account.imageNotFound": "Imaj sa a pa sou kont ou"
 }

@@ -6,11 +6,14 @@ import { refuse } from '../groups/utils.ts';
  * secret: ACCOUNTS_SECRET, the same in every app. It decrypts the descaps-wide Resend key kept in the database and
  * keys the codes' hashes (a code sent by one app can be entered in another). Never change it: the stored mail key
  * would have to be saved again, and codes waiting would stop working.
+ * It also derives the passwords' pepper: changing it would make every peppered password fail (they would have to be
+ * reset).
  * dev: a local run (DEV=1): without a mail key, emails are only logged and the app may show the code.
+ * fetch: how the breached-password check reaches its service (the global fetch; a stand-in in tests).
  */
-export interface AccountsConfig { db: D1Database; secret: string; dev: boolean }
+export interface AccountsConfig { db: D1Database; secret: string; dev: boolean; fetch?: typeof fetch }
 
-export function accountsConfig(db: D1Database | undefined, secret: string | undefined, dev = false): AccountsConfig {
+export function accountsConfig(db: D1Database | undefined, secret: string | undefined, dev = false, o: { fetch?: typeof fetch } = {}): AccountsConfig {
   if (!db || !secret) return refuse(500, 'account.notConfigured');
-  return { db, secret, dev };
+  return { db, secret, dev, ...(o.fetch ? { fetch: o.fetch } : {}) };
 }

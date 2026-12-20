@@ -16,7 +16,9 @@ import {
 import { membership, myGroups, createGroup, Refusal } from '../groups/index.ts';
 
 const T = '2026-01-01T00:00:00.000Z', IP = '10.0.0.1';
-const cfgOf = (db: D1Database, dev = false): AccountsConfig => accountsConfig(db, 'test-secret', dev);
+/** The breached-password service, never reached by the tests: it knows no password unless told. */
+const noBreach: typeof fetch = async () => new Response('');
+const cfgOf = (db: D1Database, dev = false, f: typeof fetch = noBreach): AccountsConfig => accountsConfig(db, 'test-secret', dev, { fetch: f });
 const refused = (p: Promise<unknown>, status: number, key: string) =>
   assert.rejects(p, (e: unknown) => e instanceof Refusal && e.status === status && e.key === key, `refused ${status} ${key}`);
 const req = (cookie = '', url = 'https://potluck.descaps.ca/api/x') => new Request(url, { headers: { cookie, 'user-agent': 'test' } });
@@ -93,10 +95,10 @@ test('a password: chosen at sign-up, then it is the only way in, on every device
   const db = memoryD1(), cfg = cfgOf(db);
   await refused(signUp(cfg, 'p@x.test', 'short'), 400, 'account.passwordTooShort');
   unwait(db);
-  const { accountId } = await signUp(cfg, 'p@x.test', 'a long password');
+  const { accountId } = await signUp(cfg, 'p@x.test', 'plum kettle orbit');
   assert.deepEqual(await startSignIn(cfg, { email: 'P@x.test', ip: IP }), { method: 'password' }, 'no code is offered');
   assert.equal(rows(db, 'SELECT * FROM account_codes').length, 0);
-  assert.deepEqual(await passwordSignIn(cfg, { email: 'p@x.test', password: 'a long password', ip: IP }), { accountId });
+  assert.deepEqual(await passwordSignIn(cfg, { email: 'p@x.test', password: 'plum kettle orbit', ip: IP }), { accountId });
   await refused(passwordSignIn(cfg, { email: 'p@x.test', password: 'wrong one', ip: IP }), 400, 'account.wrongPassword');
   await refused(passwordSignIn(cfg, { email: 'nobody@x.test', password: 'whatever!', ip: IP }), 400, 'account.wrongPassword');
   // A code sent before the password was set no longer signs in.
@@ -104,15 +106,15 @@ test('a password: chosen at sign-up, then it is the only way in, on every device
   const { accountId: id2 } = await signUp(cfg2, 'q@x.test');
   unwait(db2);
   const s = await startSignIn(cfg2, { email: 'q@x.test', ip: IP }) as { code: string };
-  await setPassword(cfg2, id2, { password: 'now a password' }, null);
+  await setPassword(cfg2, id2, { password: 'violet tundra ferry' }, null);
   await refused(finishSignIn(cfg2, { email: 'q@x.test', code: s.code }), 400, 'account.usePassword');
 });
 
 test('wrong passwords are limited per address and per IP address', async () => {
   const db = memoryD1(), cfg = cfgOf(db);
-  await signUp(cfg, 'p@x.test', 'a long password');
+  await signUp(cfg, 'p@x.test', 'plum kettle orbit');
   for (let i = 0; i < 10; i++) await refused(passwordSignIn(cfg, { email: 'p@x.test', password: 'nope nope', ip: `10.1.0.${i}` }), 400, 'account.wrongPassword');
-  await refused(passwordSignIn(cfg, { email: 'p@x.test', password: 'a long password', ip: '10.9.9.9' }), 429, 'account.tooManyPasswordTries');
+  await refused(passwordSignIn(cfg, { email: 'p@x.test', password: 'plum kettle orbit', ip: '10.9.9.9' }), 429, 'account.tooManyPasswordTries');
   for (let i = 0; i < 30; i++) await refused(passwordSignIn(cfg, { email: `z${i}@x.test`, password: 'nope nope', ip: '10.2.0.1' }), 400, 'account.wrongPassword');
   await refused(passwordSignIn(cfg, { email: 'other@x.test', password: 'nope nope', ip: '10.2.0.1' }), 429, 'account.tooManyPasswordTries');
 });
@@ -124,18 +126,18 @@ test('a code-only account cannot use a password; it may set one while signed in'
   const mine = await signedIn(cfg, accountId), other = await signedIn(cfg, accountId);
   const me = (await sessionAccount(db, req(mine)))!;
   assert.equal(me.password, false);
-  await setPassword(cfg, accountId, { password: 'my new password' }, me.hash);
+  await setPassword(cfg, accountId, { password: 'quiet maple harbor' }, me.hash);
   assert.ok(await sessionAccount(db, req(mine)), 'the session that set it stays');
   assert.equal(await sessionAccount(db, req(other)), null, 'the others end');
   assert.equal((await sessionAccount(db, req(mine)))!.password, true);
-  await refused(setPassword(cfg, accountId, { current: 'wrong', password: 'another password' }, me.hash), 400, 'account.wrongPassword');
-  await setPassword(cfg, accountId, { current: 'my new password', password: 'another password' }, me.hash);
-  await passwordSignIn(cfg, { email: 'c@x.test', password: 'another password', ip: IP });
+  await refused(setPassword(cfg, accountId, { current: 'wrong', password: 'brisk lantern cobalt' }, me.hash), 400, 'account.wrongPassword');
+  await setPassword(cfg, accountId, { current: 'quiet maple harbor', password: 'brisk lantern cobalt' }, me.hash);
+  await passwordSignIn(cfg, { email: 'c@x.test', password: 'brisk lantern cobalt', ip: IP });
 });
 
 test('a forgotten password: the reset code only sets a new one, never signs in, and ends the sessions', async () => {
   const db = memoryD1(), cfg = cfgOf(db);
-  const { accountId } = await signUp(cfg, 'r@x.test', 'first password');
+  const { accountId } = await signUp(cfg, 'r@x.test', 'amber falcon river');
   const cookie = await signedIn(cfg, accountId);
   assert.equal(await startReset(cfg, { email: 'nobody@x.test', ip: IP }), null);
   const r = (await startReset(cfg, { email: 'r@x.test', ip: IP }))!;
@@ -143,12 +145,12 @@ test('a forgotten password: the reset code only sets a new one, never signs in, 
   await refused(finishSignIn(cfg, { email: 'r@x.test', code: r.code }), 400, 'account.usePassword');
   await refused(finishReset(cfg, { email: 'r@x.test', code: r.code, password: 'tiny' }), 400, 'account.passwordTooShort');
   const sessions = rows(db, 'SELECT * FROM sessions').length;
-  await finishReset(cfg, { email: 'r@x.test', code: r.code, password: 'second password' });
+  await finishReset(cfg, { email: 'r@x.test', code: r.code, password: 'copper meadow sail' });
   assert.equal(rows(db, 'SELECT * FROM sessions').length, sessions - 1, 'no session was opened, the old one ended');
   assert.equal(await sessionAccount(db, req(cookie)), null);
-  await refused(passwordSignIn(cfg, { email: 'r@x.test', password: 'first password', ip: IP }), 400, 'account.wrongPassword');
-  await passwordSignIn(cfg, { email: 'r@x.test', password: 'second password', ip: IP });
-  await refused(finishReset(cfg, { email: 'r@x.test', code: r.code, password: 'third password' }), 400, 'account.codeExpired');
+  await refused(passwordSignIn(cfg, { email: 'r@x.test', password: 'amber falcon river', ip: IP }), 400, 'account.wrongPassword');
+  await passwordSignIn(cfg, { email: 'r@x.test', password: 'copper meadow sail', ip: IP });
+  await refused(finishReset(cfg, { email: 'r@x.test', code: r.code, password: 'silver canyon drum' }), 400, 'account.codeExpired');
 });
 
 test('sessions: the cookie, expiry, refresh once a day, signing out, cookies for the domain', async () => {
@@ -316,7 +318,7 @@ test('account emails: one descaps-wide key, encrypted in the database; simulated
   assert.throws(() => accountsConfig(db, undefined), (e: unknown) => e instanceof Refusal && e.key === 'account.notConfigured');
 });
 
-test('migration 0002 on a 1.2.0 database: accounts, addresses and sessions keep working', async () => {
+test('migrations 0002 and 0003 on a 1.2.0 database: accounts, addresses and sessions keep working', async () => {
   const raw = new DatabaseSync(':memory:');
   raw.exec(`CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, created TEXT NOT NULL, lang TEXT);
     CREATE TABLE sessions (hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created TEXT NOT NULL, seen TEXT NOT NULL, agent TEXT);
@@ -324,9 +326,11 @@ test('migration 0002 on a 1.2.0 database: accounts, addresses and sessions keep 
   raw.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/accounts\.test\.ts$/, 'migrations/0002-shared-accounts.sql'), 'utf8'));
   assert.deepEqual(raw.prepare('SELECT email, account_id, confirmed FROM account_emails').all().map(r => ({ ...r })), [{ email: 'one@x.test', account_id: 'a1', confirmed: T }]);
   assert.deepEqual(raw.prepare('SELECT pw_hash FROM accounts').all().map(r => ({ ...r })), [{ pw_hash: null }, { pw_hash: null }]);
+  raw.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/accounts\.test\.ts$/, 'migrations/0003-account-center.sql'), 'utf8'));
+  assert.deepEqual(raw.prepare('SELECT pw_ver, image_id FROM accounts').all().map(r => ({ ...r })), [{ pw_ver: null, image_id: null }, { pw_ver: null, image_id: null }]);
   // The same result as schema.sql for a new database: the identity tables have the same columns.
   const fresh = memoryD1();
-  for (const t of ['accounts', 'account_emails', 'account_codes', 'descaps_settings'])
+  for (const t of ['accounts', 'account_emails', 'account_codes', 'descaps_settings', 'account_images', 'account_app_images'])
     assert.deepEqual(raw.prepare(`SELECT name FROM pragma_table_info('${t}') ORDER BY name`).all().map(r => r.name),
       rows<{ name: string }>(fresh, `SELECT name FROM pragma_table_info('${t}') ORDER BY name`).map(r => r.name), t);
   // A session opened before the migration is still valid.

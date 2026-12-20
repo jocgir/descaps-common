@@ -64,5 +64,13 @@
   "mail.reset.subject": "{app} 的新密码",
   "mail.reset.intro": "这是在 {app}（{host}）设置新密码的验证码：",
   "mail.reset.outro": "有效期 {minutes} 分钟。它不会让您登录：之后请用新密码登录。",
-  "mail.ignore": "如果您没有请求任何内容，请忽略此邮件。"
+  "mail.ignore": "如果您没有请求任何内容，请忽略此邮件。",
+  "account.passwordObvious": "这个密码太容易被猜到：它基于你的邮箱地址、应用名称、常用词、年份或简单序列。请加入一些彼此毫无关联的词。",
+  "account.passwordPwned": "这个密码出现在已知的数据泄露中，攻击者会首先尝试它。请换一个。",
+  "account.signInRequired": "请登录后继续。",
+  "account.langInvalid": "未知语言",
+  "account.imageTooBig": "这张图片太大（最多 {kb} KB）",
+  "account.imageType": "这张图片的格式不受支持",
+  "account.tooManyImages": "每个账户最多 {max} 张图片。请先删除一张。",
+  "account.imageNotFound": "这张图片不在你的账户中"
 }

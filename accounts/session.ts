@@ -104,3 +104,16 @@ export async function signOut(db: D1Database | null | undefined, req: Request, d
   for (const c of sessionCookies(req, '', domain)) res.headers.append('set-cookie', c);
   return res;
 }
+
+/**
+ * « Sign out of all my devices » (POST): every session of this browser's account ends, on every device and in every
+ * app, this one included, and the cookie is removed as signOut() does. It answers { ok: true, ended: n }, n being the
+ * number of sessions that ended (0 when nobody was signed in).
+ */
+export async function signOutEverywhere(db: D1Database, req: Request, domain?: string | null): Promise<Response> {
+  const a = await sessionAccount(db, req);
+  const ended = a ? (await endSessions(db, a.id).run()).meta.changes ?? 0 : 0;
+  const res = new Response(JSON.stringify({ ok: true, ended }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  for (const c of sessionCookies(req, '', domain)) res.headers.append('set-cookie', c);
+  return res;
+}

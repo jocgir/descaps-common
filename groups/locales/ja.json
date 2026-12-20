@@ -64,5 +64,13 @@
   "mail.reset.subject": "{app} の新しいパスワード",
   "mail.reset.intro": "{app}（{host}）で新しいパスワードを選ぶためのコードです：",
   "mail.reset.outro": "{minutes} 分間有効です。これではログインしません：その後、新しいパスワードでログインしてください。",
-  "mail.ignore": "心当たりがない場合は、このメールを無視してください。"
+  "mail.ignore": "心当たりがない場合は、このメールを無視してください。",
+  "account.passwordObvious": "このパスワードは推測されやすすぎます。メールアドレス、アプリ名、よく使われる単語、年、単純な並びに基づいています。互いに関係のない単語を加えてください。",
+  "account.passwordPwned": "このパスワードは既知のデータ漏えいに含まれています。攻撃者が最初に試すものです。別のパスワードを選んでください。",
+  "account.signInRequired": "続けるにはログインしてください。",
+  "account.langInvalid": "不明な言語です",
+  "account.imageTooBig": "この画像は大きすぎます（最大 {kb} KB）",
+  "account.imageType": "この画像は対応していない形式です",
+  "account.tooManyImages": "1つのアカウントに登録できる画像は最大 {max} 枚です。先に1枚削除してください。",
+  "account.imageNotFound": "この画像はあなたのアカウントにありません"
 }
