@@ -55,6 +55,7 @@
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "country-flag-icons": "^1.6.20",
     "intl-messageformat": "^13.0.0"
   }
 }

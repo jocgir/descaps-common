@@ -73,7 +73,7 @@ export const LANG_PICKER_CSS = `
 :where(.lp-btn)::after{content:"";flex:none;width:.38em;height:.38em;border:solid currentColor;border-width:0 .13em .13em 0;transform:translateY(-.12em) rotate(45deg);margin-inline-start:.1em;opacity:.85}
 :where(.lp-btn[aria-expanded=true])::after{transform:translateY(.12em) rotate(-135deg)}
 .lp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-:where(.lp-flag){flex:none;display:block;width:1.5em;height:1em;border-radius:.14em;box-shadow:0 0 0 1px rgb(0 0 0/.2)}
+:where(.lp-flag){flex:none;display:block;width:22px;height:auto;border-radius:2px;box-shadow:0 0 0 1px rgb(0 0 0/.15)}
 :where(.lp-list){position:fixed;z-index:1000;box-sizing:border-box;margin:0;padding:4px;min-width:max-content;max-width:calc(100vw - 16px);overflow-y:auto;overscroll-behavior:contain;background:var(--lp-bg,Canvas);color:var(--lp-ink,CanvasText);border:1px solid var(--lp-line,color-mix(in srgb,CanvasText 18%,transparent));border-radius:10px;box-shadow:0 12px 32px rgb(0 0 0/.28);font-size:15px;font-weight:400;letter-spacing:normal;text-align:start;text-transform:none}
 .lp-list[hidden],.lp-kids[hidden]{display:none!important}
 :where(.lp-row){display:flex;align-items:center;gap:.65em;padding:.5em .8em;border-radius:6px;cursor:pointer;white-space:nowrap;user-select:none;-webkit-user-select:none}

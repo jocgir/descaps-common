@@ -10,9 +10,9 @@ test('every language and region has a flag, each small and without ids', () => {
     assert.ok(svg.length < 2000, `${name}: ${svg.length} characters`);
     assert.doesNotMatch(svg, /\bid=/, name);
   }
-  assert.match(langFlag('fr'), /^<svg class="lp-flag" viewBox="0 0 30 20" width="21" height="14" aria-hidden="true"/);
+  assert.match(langFlag('fr'), /^<svg class="lp-flag" width="22" height="15" aria-hidden="true" focusable="false"/);
   assert.deepEqual([FLAG_OF.fr, FLAG_OF['fr-FR'], FLAG_OF.en, FLAG_OF['en-US'], FLAG_OF['en-GB'], FLAG_OF.pt, FLAG_OF['pt-PT']],
-    ['quebec', 'france', 'canada', 'usa', 'uk', 'brazil', 'portugal']);
+    ['qc', 'fr', 'ca', 'us', 'gb', 'br', 'pt']);
 });
 
 test('langPicker: a combobox button and a tree with one row per language, the current one selected', () => {
