@@ -1,0 +1,32 @@
+// The app switcher's list: the apps that share sign-in, their names and addresses by language, their descriptions.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { descapsApps, descapsApp, APP_IDS, APP_MESSAGES } from '../apps/index.ts';
+import { checkCatalogs } from '../i18n/check.ts';
+import { LANGS } from '../i18n/index.ts';
+
+test('the list: Potluck, Pigeon and Popote, without the current app', () => {
+  assert.deepEqual(descapsApps('en').map(a => a.id), ['potluck', 'pigeon', 'popote']);
+  assert.deepEqual(descapsApps('fr', 'pigeon').map(a => a.id), ['potluck', 'popote']);
+  assert.deepEqual(descapsApps('fr', null).length, 3);
+});
+
+test('names and addresses: Popote in French, Pie elsewhere; Potluck and Pigeon keep theirs', () => {
+  assert.deepEqual([descapsApp('popote', 'fr').name, descapsApp('popote', 'fr').url], ['Popote', 'https://popote.descaps.ca/']);
+  for (const lang of LANGS.filter(l => l !== 'fr')) assert.deepEqual([descapsApp('popote', lang).name, descapsApp('popote', lang).url], ['Pie', 'https://pie.descaps.ca/']);
+  for (const lang of LANGS) {
+    assert.deepEqual([descapsApp('potluck', lang).name, descapsApp('potluck', lang).url], ['Potluck', 'https://potluck.descaps.ca/']);
+    assert.deepEqual([descapsApp('pigeon', lang).name, descapsApp('pigeon', lang).url], ['Pigeon', 'https://pigeon.descaps.ca/']);
+  }
+});
+
+test('descriptions in every language, and icons that are plain inline SVG', () => {
+  assert.deepEqual(checkCatalogs(APP_MESSAGES), []);
+  for (const lang of LANGS) for (const a of descapsApps(lang)) assert.ok(a.description.trim(), `${lang}: ${a.id}`);
+  assert.equal(descapsApp('pigeon', 'de').description, APP_MESSAGES.de.pigeon);
+  for (const id of APP_IDS) {
+    const { icon } = descapsApp(id, 'en');
+    assert.match(icon, /^<svg [^>]*viewBox="0 0 24 24"[^>]*aria-hidden="true">.*<\/svg>$/);
+    assert.doesNotMatch(icon, /<script|on\w+=|href=/i);
+  }
+});

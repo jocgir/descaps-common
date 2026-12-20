@@ -1,0 +1,194 @@
+// Accounts, the same in every app of descaps.ca: anyone signs up with an email address, and chooses a password or
+// sign-in by emailed code. An account may have several addresses; each counts only once confirmed by a code.
+//
+// - An address is confirmed when its code is entered: sign-up and sign-in by code confirm it, adding an address too.
+//   account_emails only holds confirmed addresses; one waiting for its code is only an account_codes row.
+// - Once an account has a password, it signs in with it on every device, and no sign-in code is sent to it any more.
+//   A forgotten password is replaced with a 'reset' code, which never signs anyone in.
+// - Signing in never makes anyone a member of a group: see membership.ts.
+// Each function throws a Refusal (status, message key) that the app returns in the person's language.
+import { refuse, now, normEmail, validEmail } from '../groups/utils.ts';
+import { hashPassword, checkPassword, needsRehash, randomToken as newToken } from './crypto.ts';
+import { issueCode, checkCode, pendingEmails, throttle, underLimit } from './codes.ts';
+import { endSessions } from './session.ts';
+import type { AccountsConfig } from './config.ts';
+
+export const PASSWORD_MIN = 8, PASSWORD_MAX = 200;
+/** Wrong passwords allowed per address, then per IP address, in 15 minutes. */
+const PW_LIMITS = { perEmail: 10, perIp: 30, windowMs: 15 * 60000 };
+
+interface AccountRow { id: string; email: string | null; pw_hash: string | null; pw_salt: string | null; pw_iter: number | null }
+
+/** A valid address in lowercase, or a refusal. */
+export function cleanEmail(raw: unknown): string {
+  const e = normEmail(raw);
+  if (!validEmail(e)) refuse(400, 'account.emailInvalid');
+  return e;
+}
+function cleanPassword(raw: unknown): string {
+  const p = typeof raw === 'string' ? raw : '';
+  if ([...p].length < PASSWORD_MIN) refuse(400, 'account.passwordTooShort', { min: PASSWORD_MIN });
+  if (p.length > PASSWORD_MAX) refuse(400, 'account.passwordTooLong', { max: PASSWORD_MAX });
+  return p;
+}
+/** The account a confirmed address belongs to, or null. */
+export async function accountOfEmail(db: D1Database, email: string): Promise<AccountRow | null> {
+  return db.prepare('SELECT a.id, a.email, a.pw_hash, a.pw_salt, a.pw_iter FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE e.email=?')
+    .bind(email).first<AccountRow>();
+}
+const passwordStmt = async (db: D1Database, accountId: string, password: string): Promise<D1PreparedStatement> => {
+  const h = await hashPassword(password);
+  return db.prepare('UPDATE accounts SET pw_hash=?, pw_salt=?, pw_iter=? WHERE id=?').bind(h.hash, h.salt, h.iter, accountId);
+};
+/** Members tied to this account by an old personal link, with no address yet, get the account's newly confirmed one
+ *  (unless another member of their group already has it): from then on they belong to their group by email. */
+const claimStmt = (db: D1Database, accountId: string, email: string): D1PreparedStatement =>
+  db.prepare(`UPDATE members SET email=?1 WHERE account_id=?2 AND email IS NULL AND active=1
+    AND NOT EXISTS (SELECT 1 FROM members o WHERE o.group_id=members.group_id AND o.email=?1)`).bind(email, accountId);
+
+// ---------- signing in, signing up ----------
+
+/**
+ * First step, an address entered: an account with a password signs in with it ({ method: 'password' }, nothing sent);
+ * any other address, known or new, gets a code to email ({ method: 'code', code, created: false when it is new }).
+ */
+export async function startSignIn(cfg: AccountsConfig, o: { email: unknown; ip: string | null }):
+  Promise<{ method: 'password' } | { method: 'code'; email: string; code: string; known: boolean }> {
+  const email = cleanEmail(o.email);
+  const a = await accountOfEmail(cfg.db, email);
+  if (a?.pw_hash) return { method: 'password' };
+  return { method: 'code', email, code: await issueCode(cfg, { email, purpose: 'signin', ip: o.ip }), known: !!a };
+}
+
+/**
+ * The code entered: signs in to the address's account, or creates it (the address is then its first, confirmed).
+ * A new account may choose a password at once; without one it keeps signing in by code. Returns the account to open a
+ * session for.
+ */
+export async function finishSignIn(cfg: AccountsConfig, o: { email: unknown; code: unknown; password?: unknown }): Promise<{ accountId: string; created: boolean }> {
+  const { db } = cfg, email = cleanEmail(o.email);
+  const password = o.password ? cleanPassword(o.password) : null;
+  const known = await accountOfEmail(db, email);
+  if (known?.pw_hash) refuse(400, 'account.usePassword'); // a password was set since the code was sent
+  await checkCode(cfg, { email, purpose: 'signin', code: o.code });
+  if (known) return { accountId: known.id, created: false };
+  const id = newToken(9), t = now();
+  // An old account may still hold this address without its account_emails row (none should: the migration copies
+  // them); take it rather than fail on accounts.email's uniqueness.
+  const old = await db.prepare('SELECT id FROM accounts WHERE email=?').bind(email).first<{ id: string }>();
+  const accountId = old?.id ?? id;
+  await db.batch([
+    ...(old ? [] : [db.prepare('INSERT INTO accounts (id,email,created) VALUES (?,?,?)').bind(id, email, t)]),
+    db.prepare('INSERT INTO account_emails (email,account_id,confirmed) VALUES (?,?,?)').bind(email, accountId, t),
+    ...(password ? [await passwordStmt(db, accountId, password)] : [])
+  ]);
+  return { accountId, created: !old };
+}
+
+/** Sign-in with a password. Wrong passwords are limited per address and per IP address. */
+export async function passwordSignIn(cfg: AccountsConfig, o: { email: unknown; password: unknown; ip: string | null }): Promise<{ accountId: string }> {
+  const { db } = cfg, email = cleanEmail(o.email), ip = 'pwip:' + (o.ip || 'local');
+  await underLimit(db, 'pw:' + email, PW_LIMITS.perEmail, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+  await underLimit(db, ip, PW_LIMITS.perIp, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+  const a = await accountOfEmail(db, email);
+  if (a && !a.pw_hash) refuse(400, 'account.useCode');
+  const stored = a?.pw_hash ? { hash: a.pw_hash, salt: a.pw_salt!, iter: a.pw_iter! } : null;
+  const pw = typeof o.password === 'string' ? o.password : '';
+  if (!stored || !(await checkPassword(pw, stored))) {
+    await throttle(db, 'pw:' + email, Number.MAX_SAFE_INTEGER, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+    await throttle(db, ip, Number.MAX_SAFE_INTEGER, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+    return refuse(400, 'account.wrongPassword');
+  }
+  if (needsRehash(stored)) await (await passwordStmt(db, a!.id, pw)).run();
+  return { accountId: a!.id };
+}
+
+// ---------- passwords ----------
+
+/** A forgotten password: a code for an account that has one (null otherwise: the app answers the same either way). */
+export async function startReset(cfg: AccountsConfig, o: { email: unknown; ip: string | null }): Promise<{ email: string; code: string } | null> {
+  const email = cleanEmail(o.email);
+  const a = await accountOfEmail(cfg.db, email);
+  if (!a?.pw_hash) return null;
+  return { email, code: await issueCode(cfg, { email, purpose: 'reset', ip: o.ip, accountId: a.id }) };
+}
+/** The reset code and a new password: the password is replaced and every session of the account ends. Nobody is
+ *  signed in: the person then signs in with the new password. */
+export async function finishReset(cfg: AccountsConfig, o: { email: unknown; code: unknown; password: unknown }): Promise<void> {
+  const { db } = cfg, email = cleanEmail(o.email), password = cleanPassword(o.password);
+  const a = await accountOfEmail(db, email);
+  if (!a) return refuse(400, 'account.codeExpired');
+  await checkCode(cfg, { email, purpose: 'reset', code: o.code });
+  await db.batch([await passwordStmt(db, a.id, password), endSessions(db, a.id),
+    db.prepare("DELETE FROM account_codes WHERE email=? AND purpose='signin'").bind(email),
+    db.prepare("DELETE FROM throttle WHERE key=?").bind('pw:' + email)]);
+}
+/**
+ * Sets or changes the password of a signed-in account (the current one is required to change it). The account's other
+ * sessions end; the one asking stays. From then on, it signs in with its password only.
+ */
+export async function setPassword(cfg: AccountsConfig, accountId: string, o: { current?: unknown; password: unknown }, keepSession: string | null): Promise<void> {
+  const { db } = cfg, password = cleanPassword(o.password);
+  const a = await db.prepare('SELECT id, email, pw_hash, pw_salt, pw_iter FROM accounts WHERE id=?').bind(accountId).first<AccountRow>();
+  if (!a) return refuse(404, 'account.notFound');
+  if (a.pw_hash && !(await checkPassword(typeof o.current === 'string' ? o.current : '', { hash: a.pw_hash, salt: a.pw_salt!, iter: a.pw_iter! })))
+    refuse(400, 'account.wrongPassword');
+  if (!(await db.prepare('SELECT 1 FROM account_emails WHERE account_id=?').bind(accountId).first())) refuse(400, 'account.confirmedEmailRequired');
+  await db.batch([await passwordStmt(db, accountId, password), endSessions(db, accountId, keepSession)]);
+}
+
+// ---------- addresses ----------
+
+export interface AccountEmails { emails: { email: string; primary: boolean }[]; pending: string[]; password: boolean }
+/** An account's confirmed addresses (the primary one first), those waiting for their code, and whether it has a password. */
+export async function accountEmails(db: D1Database, accountId: string): Promise<AccountEmails> {
+  const a = await db.prepare('SELECT email, pw_hash FROM accounts WHERE id=?').bind(accountId).first<{ email: string | null; pw_hash: string | null }>();
+  const rows = (await db.prepare('SELECT email FROM account_emails WHERE account_id=? ORDER BY confirmed').bind(accountId).all<{ email: string }>()).results;
+  return {
+    emails: rows.map(r => ({ email: r.email, primary: r.email === a?.email })).sort((x, y) => Number(y.primary) - Number(x.primary)),
+    pending: await pendingEmails(db, accountId),
+    password: !!a?.pw_hash
+  };
+}
+/** Adds an address: a code is sent to it; it counts once the code is entered (finishAddEmail). */
+export async function startAddEmail(cfg: AccountsConfig, accountId: string, o: { email: unknown; ip: string | null }): Promise<{ email: string; code: string }> {
+  const email = cleanEmail(o.email);
+  const owner = await accountOfEmail(cfg.db, email);
+  if (owner) refuse(409, owner.id === accountId ? 'account.emailAlreadyYours' : 'account.emailTaken');
+  return { email, code: await issueCode(cfg, { email, purpose: 'add', ip: o.ip, accountId }) };
+}
+/** The code of an added address: it is confirmed. An account without a primary address (made by an old member link)
+ *  takes it as its primary one, and its linked members without an address get it. */
+export async function finishAddEmail(cfg: AccountsConfig, accountId: string, o: { email: unknown; code: unknown }): Promise<void> {
+  const { db } = cfg, email = cleanEmail(o.email);
+  const { accountId: forAccount } = await checkCode(cfg, { email, purpose: 'add', code: o.code });
+  if (forAccount !== accountId) refuse(400, 'account.codeExpired');
+  if (await accountOfEmail(db, email)) refuse(409, 'account.emailTaken'); // confirmed elsewhere in the meantime
+  const taken = await db.prepare('SELECT id FROM accounts WHERE email=? AND id<>?').bind(email, accountId).first();
+  if (taken) refuse(409, 'account.emailTaken');
+  await db.batch([
+    db.prepare('INSERT INTO account_emails (email,account_id,confirmed) VALUES (?,?,?)').bind(email, accountId, now()),
+    db.prepare('UPDATE accounts SET email=? WHERE id=? AND email IS NULL').bind(email, accountId),
+    claimStmt(db, accountId, email)
+  ]);
+}
+/** Removes a confirmed address (not the primary one: make another primary first). */
+export async function removeEmail(db: D1Database, accountId: string, raw: unknown): Promise<void> {
+  const email = normEmail(raw);
+  const a = await db.prepare('SELECT email FROM accounts WHERE id=?').bind(accountId).first<{ email: string | null }>();
+  if (a?.email === email) refuse(400, 'account.primaryStays');
+  const r = await db.prepare('DELETE FROM account_emails WHERE email=? AND account_id=?').bind(email, accountId).run();
+  if (!r.meta.changes) refuse(404, 'account.emailNotFound');
+}
+/** Makes a confirmed address the primary one: sign-in emails and new groups use it. */
+export async function makePrimary(db: D1Database, accountId: string, raw: unknown): Promise<void> {
+  const email = normEmail(raw);
+  if (!(await db.prepare('SELECT 1 FROM account_emails WHERE email=? AND account_id=?').bind(email, accountId).first())) refuse(404, 'account.emailNotFound');
+  await db.prepare('UPDATE accounts SET email=? WHERE id=?').bind(email, accountId).run();
+}
+/** The account's primary address, confirmed, or a refusal: creating a group needs one. */
+export async function needConfirmedEmail(db: D1Database, accountId: string): Promise<string> {
+  const r = await db.prepare('SELECT e.email FROM accounts a JOIN account_emails e ON e.email=a.email AND e.account_id=a.id WHERE a.id=?')
+    .bind(accountId).first<{ email: string }>();
+  return r?.email ?? refuse(403, 'account.confirmedEmailRequired');
+}

@@ -11,9 +11,9 @@ test('catalogs: every key in every language, valid ICU, the same arguments', () 
   assert.deepEqual(checkCatalogs(MESSAGES), []);
 });
 
-test('catalogs: every key the rules refuse with exists', () => {
-  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'groups');
-  const src = readdirSync(dir).filter(f => f.endsWith('.ts')).map(f => readFileSync(join(dir, f), 'utf8')).join('\n');
+test('catalogs: every key the rules and accounts refuse with exists', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const src = ['groups', 'accounts'].flatMap(d => readdirSync(join(root, d)).filter(f => f.endsWith('.ts')).map(f => readFileSync(join(root, d, f), 'utf8'))).join('\n');
   const used = [...src.matchAll(/refuse\(\d+, '([\w.]+)'/g)].map(m => m[1]);
   assert.ok(used.length > 10);
   for (const k of used) assert.ok(k in MESSAGES.fr, `${k} is in the catalogs`);

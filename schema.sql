@@ -20,13 +20,50 @@ CREATE TABLE IF NOT EXISTS pending_groups (
   last_sent INTEGER NOT NULL
 );
 
--- An account = a person who logs in, with or without an email.
--- It is created at the first login: by a code received by email, or by a personal link.
+-- ===== Identity: accounts, their addresses, sessions and codes. =====
+-- These tables are descaps-common's (accounts/): only its migrations/ change them, and only Potluck applies those
+-- (the database is Potluck's). The apps never change their schema on their own.
+
+-- An account = a person who signs in, in any app of descaps.ca. Created by signing up with an address (confirmed by a
+-- code); older accounts made by a member's personal link have no address.
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
-  email TEXT UNIQUE,                   -- confirmed by a code; NULL if logged in by link only
+  email TEXT UNIQUE,                   -- the primary address, one of account_emails; NULL for an old link-only account
   created TEXT NOT NULL,
-  lang TEXT                            -- the language the person chose (fr, en…), shared by every app; NULL = the browser's
+  lang TEXT,                           -- the language the person chose (fr, en…), shared by every app; NULL = the browser's
+  pw_hash TEXT,                        -- PBKDF2-SHA256 of the password (hex); NULL = signs in by emailed code
+  pw_salt TEXT,                        -- its salt, 16 random bytes (hex), one per account
+  pw_iter INTEGER                      -- its iteration count
+);
+
+-- An account's confirmed addresses (only confirmed ones: an address waiting for its code is an account_codes row).
+-- An address belongs to one account. Group membership goes by these addresses (members.email).
+CREATE TABLE IF NOT EXISTS account_emails (
+  email TEXT PRIMARY KEY,              -- lowercase
+  account_id TEXT NOT NULL,
+  confirmed TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_emails_account ON account_emails(account_id);
+
+-- Emailed codes, one per address and purpose, never stored in clear (HMAC under ACCOUNTS_SECRET).
+-- purpose: signin (sign in or sign up), add (confirm an added address), reset (choose a new password; never signs in).
+CREATE TABLE IF NOT EXISTS account_codes (
+  email TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  account_id TEXT,                     -- the account adding this address, or resetting its password
+  expires INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  last_sent INTEGER NOT NULL,
+  PRIMARY KEY (email, purpose)
+);
+CREATE INDEX IF NOT EXISTS account_codes_account ON account_codes(account_id);
+
+-- Settings shared by every app, e.g. the descaps-wide Resend key for account emails (accounts.mail), encrypted.
+CREATE TABLE IF NOT EXISTS descaps_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated TEXT NOT NULL
 );
 
 -- Members of a group. The same person can be a member of several groups.
@@ -105,7 +142,8 @@ CREATE INDEX IF NOT EXISTS attendance_member ON attendance(member_id);
 CREATE INDEX IF NOT EXISTS members_account ON members(account_id);
 CREATE UNIQUE INDEX IF NOT EXISTS members_link ON members(link_hash);
 
--- Login codes (only one valid at a time per email), never stored in clear.
+-- Potluck's login codes before shared accounts (account_codes replaces them). Unused since descaps-common 1.3.0;
+-- kept while an older Potluck may still be running, to drop in a later migration.
 CREATE TABLE IF NOT EXISTS login_codes (
   email TEXT PRIMARY KEY,
   hash TEXT NOT NULL,

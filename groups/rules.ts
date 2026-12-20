@@ -8,6 +8,8 @@
 // remove them from the group.
 import { refuse, now, rid, clip, normEmail, validEmail, placeholders, defaultCategories } from './utils.ts';
 import { freezePast, familyMap } from './freeze.ts';
+import { MINE } from '../accounts/membership.ts';
+import { needConfirmedEmail } from '../accounts/accounts.ts';
 import { DEFAULT_LANG, type Lang } from '../i18n/index.ts';
 import type { Account, Ctx, GroupRow, MemberRow, MemberChange, FamilyChange, GroupView } from './types.ts';
 
@@ -16,12 +18,11 @@ export const MAX_FAMILIES = 20;
 
 // ---------- who belongs to the group, who manages it ----------
 
-/** A member belongs to an account by their personal link (account_id) or by their confirmed email. */
-export const MINE = '(m.account_id=?1 OR (m.email IS NOT NULL AND m.email=?2))';
-/** My membership in a group (active member), or a refusal. Does not record the login: each app does. */
+/** My membership in a group (active member, by a confirmed address: see accounts/membership.ts), or a refusal.
+ *  Does not record the visit: each app does. */
 export async function membership(db: D1Database, a: Account, groupId: string): Promise<Ctx> {
-  const m = await db.prepare(`SELECT m.* FROM members m WHERE m.group_id=?3 AND m.active=1 AND ${MINE} ORDER BY (m.account_id=?1) DESC LIMIT 1`)
-    .bind(a.id, a.email, groupId).first<MemberRow>();
+  const m = await db.prepare(`SELECT m.* FROM members m WHERE m.group_id=?2 AND m.active=1 AND ${MINE} ORDER BY (m.account_id=?1) DESC LIMIT 1`)
+    .bind(a.id, groupId).first<MemberRow>();
   if (!m) return refuse(403, 'group.notMember');
   const g = await db.prepare('SELECT * FROM groups WHERE id=?').bind(groupId).first<GroupRow>();
   if (!g) return refuse(404, 'group.gone');
@@ -30,7 +31,7 @@ export async function membership(db: D1Database, a: Account, groupId: string): P
 /** My groups (where I am an active member), with my role. */
 export async function myGroups(db: D1Database, a: Account): Promise<{ id: string; name: string; member: string; admin: boolean; owner: boolean }[]> {
   const rows = (await db.prepare(`SELECT g.id, g.name, g.created_by, m.id mid, m.is_admin, m.account_id FROM members m JOIN groups g ON g.id=m.group_id
-    WHERE m.active=1 AND ${MINE} ORDER BY g.name COLLATE NOCASE`).bind(a.id, a.email)
+    WHERE m.active=1 AND ${MINE} ORDER BY g.name COLLATE NOCASE`).bind(a.id)
     .all<{ id: string; name: string; created_by: string | null; mid: string; is_admin: number; account_id: string | null }>()).results;
   const seen = new Set<string>();
   return rows.filter(r => !seen.has(r.id) && !!seen.add(r.id))
@@ -230,13 +231,14 @@ export async function readGroup(db: D1Database, ctx: Ctx): Promise<GroupView> {
   };
 }
 /**
- * Creates a group for a logged-in account (e.g. from Pigeon): the account is its owner and first manager.
- * `lang` names the default dish categories.
+ * Creates a group for a signed-in account with a confirmed address (its primary one becomes the first manager's
+ * email): the account is its owner and first manager. `lang` names the default dish categories.
  */
 export async function createGroup(db: D1Database, a: Account, body: { name?: unknown; memberName?: unknown }, lang: Lang = DEFAULT_LANG): Promise<{ id: string; member: string }> {
   const mine = (await db.prepare('SELECT COUNT(*) n FROM groups WHERE created_by=? AND created > ?').bind(a.id, new Date(Date.now() - 86400000).toISOString()).first<{ n: number }>())!.n;
   if (mine >= 10) refuse(429, 'group.tooManyToday');
-  const n = newGroupStmts(db, { accountId: a.id, name: body.name, memberName: body.memberName, email: a.email, lang });
+  const email = await needConfirmedEmail(db, a.id);
+  const n = newGroupStmts(db, { accountId: a.id, name: body.name, memberName: body.memberName, email, lang });
   await db.batch(n.stmts);
   return { id: n.groupId, member: n.memberId };
 }

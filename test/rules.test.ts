@@ -11,6 +11,7 @@ const T = '2026-01-01T00:00:00.000Z';
 function setup() {
   const db = memoryD1();
   sql(db, `INSERT INTO accounts (id,email,created) VALUES ('acc-jules','jules@x.test','${T}'), ('acc-kim','kim@x.test','${T}'), ('acc-fan','fan@x.test','${T}');
+    INSERT INTO account_emails (email,account_id,confirmed) SELECT email, id, created FROM accounts;
     INSERT INTO groups (id,name,created,created_by) VALUES ('G','Family','${T}','acc-jules'), ('H','Office','${T}','acc-fan');
     INSERT INTO members (id,group_id,name,email,account_id,is_admin,active,created) VALUES
       ('jules','G','Jules','jules@x.test','acc-jules',1,1,'${T}'), ('kim','G','Kim','kim@x.test',NULL,1,1,'${T}'),

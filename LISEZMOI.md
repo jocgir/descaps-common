@@ -2,7 +2,7 @@
 
 *English: [README.md](README.md)*
 
-Le code commun des apps de descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon)) : **les groupes**. Un groupe, ses membres, ses couples, ses parents responsables et ses familles sont les mêmes dans chaque app. On les crée et on les modifie dans l'une ou l'autre, avec les mêmes règles :
+Le code commun des apps de descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon), [Popote](https://github.com/jocgir/popote)) : **les comptes** (voir [Comptes](#comptes)) et **les groupes**. Un groupe, ses membres, ses couples, ses parents responsables et ses familles sont les mêmes dans chaque app. On les crée et on les modifie dans l'une ou l'autre, avec les mêmes règles :
 
 - un groupe a un **propriétaire** (le compte qui l'a créé) et des **gestionnaires** ; seul le propriétaire peut se retirer son rôle ou se désactiver, et il reste toujours au moins un gestionnaire ;
 - seuls les gestionnaires ajoutent, modifient ou retirent un membre, déclarent les couples et les familles ;
@@ -18,6 +18,9 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/audience.ts` : qui est invité à un repas (règles pures) ;
 - `groups/messages.ts` et `groups/locales/<langue>.json` : tous les textes des règles des groupes montrés aux personnes ;
 - `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
+- `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
+- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
+- `scripts/account-mail.ts` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout.
 
 Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en français.
@@ -37,12 +40,39 @@ Pour ajouter une langue : l'ajouter à `LANGS`, `LANG_NAMES` et aux locales dans
 
 Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key, params?)` ; chaque app le rend en JSON avec `refusal.text(lang)`. Les libellés des listes d'invités (`audienceText(audience, families, lang)`) et les catégories de plats d'un nouveau groupe (`defaultCategories(lang)`, utilisées par `createGroup(db, account, body, lang)` et `newGroupStmts({ …, lang })`) suivent aussi la langue.
 
+## Comptes
+
+Un seul compte pour toutes les apps de descaps.ca, servi par chaque app elle-même (ses pages, son allure) avec ce code :
+
+- **Tout le monde s'inscrit** avec une adresse courriel : un code de 6 chiffres y est envoyé, et l'entrer crée le compte, l'adresse confirmée. À cette étape, la personne choisit un mot de passe, ou continue de se connecter par code reçu par courriel.
+- **Dès qu'un compte a un mot de passe**, il se connecte avec lui sur tous ses appareils, et on ne lui envoie plus de code de connexion (`startSignIn` répond `{ method: 'password' }`). Un mot de passe oublié se remplace avec un code de réinitialisation : il sert seulement à choisir un nouveau mot de passe, ne connecte jamais, et ferme les sessions du compte. Un compte connecté peut ajouter ou changer son mot de passe (l'actuel est demandé) ; ses autres sessions se ferment.
+- **D'autres adresses** : un compte ajoute une adresse, qui compte seulement une fois confirmée par le code qu'elle reçoit (`account_emails` ne contient que des adresses confirmées). Une adresse appartient à un seul compte. Toute adresse confirmée permet de se connecter ; la principale (`accounts.email`) sert aux nouveaux groupes et ne peut pas être retirée.
+- **Les groupes** : se connecter ne fait jamais de personne un membre. Un compte fait partie d'un groupe seulement si une de ses adresses confirmées est le courriel d'un membre actif de ce groupe (`MINE`, `accountGroupIds`). Les anciens liens faits par un lien personnel (`members.account_id`) comptent encore pour un membre sans courriel, ou pour un compte sans aucune adresse ; quand un tel compte confirme une adresse, ses membres sans courriel la reçoivent, et il fait ensuite partie du groupe par son adresse (`needsEmail` dit à une app d'en demander une). Aucun nouveau lien de ce genre n'est créé.
+- **Les invitations** : le lien personnel d'un organisateur (`members.link_hash`) est une invitation pour le premier accès. `invitation(db, jeton)` montre à quoi il invite ; une fois connectée (ou inscrite), `acceptInvitation` inscrit sur le membre l'adresse confirmée de la personne elle-même et use le lien.
+- **Créer un groupe** demande un compte connecté avec une adresse confirmée (`createGroup`, `needConfirmedEmail`).
+- **Les sessions** : le témoin `pl_session` (HttpOnly, Secure, SameSite=Lax, pour tout le domaine sur descaps.ca), 180 jours après la dernière visite, prolongé une fois par jour. La base n'en garde que le SHA-256. `sessionAccount`, `openSession`, `closeSession`, `sessionCookies`.
+- **La déconnexion** : `signOut(db, req, domain)` est le gestionnaire que chaque app sert (POST). Il efface les sessions de ce navigateur et retire le témoin pour tout le domaine et pour l'hôte, si bien que la personne est déconnectée de toutes les apps et peut se connecter avec un autre compte.
+- **Les limites** : 30 secondes entre deux codes pour une adresse, 6 codes par heure par adresse, 15 par adresse IP, 5 essais par code, 10 minutes par code ; 10 mauvais mots de passe par adresse et 30 par adresse IP en 15 minutes. Les codes sont gardés en HMAC sous `ACCOUNTS_SECRET`, les mots de passe en PBKDF2-SHA256 (un sel par compte, le nombre d'itérations gardé avec : 100 000, le maximum de Cloudflare Workers).
+
+Chaque fonction prend `accountsConfig(db, ACCOUNTS_SECRET, dev)` et lance un `Refusal` dont l'app montre le texte dans la langue de la personne.
+
+### Courriels des comptes : une seule clé Resend pour descaps
+
+Les codes d'inscription et de connexion, les confirmations d'adresse et les réinitialisations partent avec **une seule clé Resend pour tout descaps.ca**. Les courriels d'un groupe (invitations, annonces) utilisent toujours la clé de ce groupe (`groups.mail_key` de Potluck). La clé et son adresse d'envoi sont gardées **une seule fois, dans la base commune** (`descaps_settings`, ligne `accounts.mail`), chiffrées en AES-GCM avec le secret `ACCOUNTS_SECRET`, que chaque app détient (c'est un secret de chaque app, jamais dans la base). Pigeon et Popote n'ont pas le `CONFIG_KEY` de Potluck : ils ne peuvent pas lire les clés des groupes. Pour enregistrer ou changer la clé (rien n'est envoyé ailleurs, le SQL va à wrangler) :
+
+```bash
+ACCOUNTS_SECRET=… RESEND_KEY=re_… MAIL_FROM='descaps <comptes@descaps.ca>' node node_modules/descaps-common/scripts/account-mail.ts > /tmp/mail.sql
+npx wrangler d1 execute potluck --remote --file /tmp/mail.sql && rm /tmp/mail.sql
+```
+
+Chaque app donne au courriel son propre cadre et son nom (`accountMail(but, { code, app, host }, langue)` donne le texte, `sendAccountMail` l'envoie). La limite par jour (90) est le compteur `day:app` que Potluck utilise déjà pour sa clé. En local (`dev`), sans clé enregistrée ou avec la clé `simulated`, les courriels sont seulement écrits dans le journal.
+
 ## Dans une app
 
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.2.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.1" }
 ```
 
 ```ts
@@ -55,7 +85,9 @@ Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (
 
 ## Changements de base
 
-`schema.sql` crée une nouvelle base. `migrations/` contient ce qu'il faut à une base existante, à lancer une fois sur celle de Potluck : `0001-account-lang.sql` (1.2.0) ajoute `accounts.lang`.
+`schema.sql` crée une nouvelle base. `migrations/` contient ce qu'il faut à une base existante, à lancer une fois sur celle de Potluck : `0001-account-lang.sql` (1.2.0) ajoute `accounts.lang` ; `0002-shared-accounts.sql` (1.3.0) ajoute les mots de passe, `account_emails` (rempli avec l'adresse de chaque compte existant, qui compte comme confirmée), `account_codes` et `descaps_settings`. Les migrations ne font qu'ajouter : les apps encore à la version précédente continuent de marcher jusqu'à leur déploiement, et chaque session reste valide.
+
+**Ce dépôt est le propriétaire des tables d'identité** (`accounts`, `account_emails`, `account_codes`, `sessions`, `device_links`, `throttle`, `descaps_settings`) et des tables des groupes : seule une migration d'ici les change, et seul Potluck l'applique, sur sa propre base. Pigeon et Popote ne changent jamais ce schéma (leurs `migrations/` sont pour leurs propres bases). Les tables des groupes (`groups`, `members`, `families`…) gardent leur schéma.
 
 ## Tests
 
@@ -63,7 +95,7 @@ Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (
 npm test
 ```
 
-Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`.
+Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et la migration 0002 sur une base 1.2.0.
 
 ## Licence
 
