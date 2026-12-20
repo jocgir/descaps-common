@@ -2,7 +2,7 @@
 
 *Français : [LISEZMOI.md](LISEZMOI.md)*
 
-The code shared by the apps of descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon), [Popote](https://github.com/jocgir/popote)): **accounts** (see [Accounts](#accounts)) and **groups**. A group, its members, couples, responsible parents and families are the same in every app. They are created and edited in either app, under the same rules:
+The code shared by the apps of descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon), [Popote](https://github.com/jocgir/popote), [Pep](https://github.com/jocgir/pep)): **accounts** (see [Accounts](#accounts)) and **groups**. A group, its members, couples, responsible parents and families are the same in every app. They are created and edited in either app, under the same rules:
 
 - a group has an **owner** (the account that created it) and **managers**; only the owner can drop their own role or deactivate themselves, and at least one manager always remains;
 - only managers add, edit or remove a member, and declare couples and families;
@@ -19,7 +19,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/messages.ts` and `groups/locales/<lang>.json`: every user-facing text of the group rules;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), what a new password must be (`passwordRules.ts`) and the breached-password check (`pwned.ts`), images (`images.ts`), the « My account » handler (`api.ts`) and the sign-in handler (`signInApi.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
-- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
+- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
 - `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
 - `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below), « My account », the same page in every app, with the password hint (`descaps-common/ui/account`, see [My account](#my-account-one-page-in-every-app)), and the sign-in form (`descaps-common/ui/signin`, see [Signing in](#signing-in-one-form-in-every-app)); their texts are in `ui/locales/`.

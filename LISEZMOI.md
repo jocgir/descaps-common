@@ -2,7 +2,7 @@
 
 *English: [README.md](README.md)*
 
-Le code commun des apps de descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon), [Popote](https://github.com/jocgir/popote)) : **les comptes** (voir [Comptes](#comptes)) et **les groupes**. Un groupe, ses membres, ses couples, ses parents responsables et ses familles sont les mêmes dans chaque app. On les crée et on les modifie dans l'une ou l'autre, avec les mêmes règles :
+Le code commun des apps de descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon), [Popote](https://github.com/jocgir/popote), [Pep](https://github.com/jocgir/pep)) : **les comptes** (voir [Comptes](#comptes)) et **les groupes**. Un groupe, ses membres, ses couples, ses parents responsables et ses familles sont les mêmes dans chaque app. On les crée et on les modifie dans l'une ou l'autre, avec les mêmes règles :
 
 - un groupe a un **propriétaire** (le compte qui l'a créé) et des **gestionnaires** ; seul le propriétaire peut se retirer son rôle ou se désactiver, et il reste toujours au moins un gestionnaire ;
 - seuls les gestionnaires ajoutent, modifient ou retirent un membre, déclarent les couples et les familles ;
@@ -19,7 +19,7 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/messages.ts` et `groups/locales/<langue>.json` : tous les textes des règles des groupes montrés aux personnes ;
 - `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
 - `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), ce que doit être un nouveau mot de passe (`passwordRules.ts`) et la vérification des mots de passe divulgués (`pwned.ts`), les images (`images.ts`), le gestionnaire de « Mon compte » (`api.ts`) et celui de la connexion (`signInApi.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
-- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
+- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote, Pep), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
 - `scripts/account-mail.mjs` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ; `scripts/avatars-to-accounts.sql` : copie une fois les photos d'avatar de Potluck dans les images des comptes ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
 - `ui/` : le menu des langues des pages, avec ses drapeaux (`descaps-common/ui`, plus bas), « Mon compte », la même page dans chaque app, avec l'indice de mot de passe (`descaps-common/ui/account`, voir [Mon compte](#mon-compte--une-seule-page-dans-chaque-app)), et le formulaire de connexion (`descaps-common/ui/signin`, voir [Se connecter](#se-connecter--un-seul-formulaire-dans-chaque-app)) ; leurs textes sont dans `ui/locales/`.
