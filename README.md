@@ -18,11 +18,11 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/audience.ts`: who is invited to a meal (pure rules);
 - `groups/messages.ts` and `groups/locales/<lang>.json`: every user-facing text of the group rules;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
-- `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
+- `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), what a new password must be (`passwordRules.ts`) and the breached-password check (`pwned.ts`), images (`images.ts`), the « My account » handler (`api.ts`) and the sign-in handler (`signInApi.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
 - `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
-- `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted;
+- `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
-- `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below).
+- `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below), « My account », the same page in every app, with the password hint (`descaps-common/ui/account`, see [My account](#my-account-one-page-in-every-app)), and the sign-in form (`descaps-common/ui/signin`, see [Signing in](#signing-in-one-form-in-every-app)); their texts are in `ui/locales/`.
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
 
@@ -60,17 +60,49 @@ A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, pa
 
 One account for every app of descaps.ca, served by each app itself (its own pages, its own look) with this code:
 
-- **Anyone signs up** with an email address: a 6-digit code is emailed to it, and entering it creates the account, the address confirmed. At that step the person chooses a password, or keeps signing in by emailed code.
+- **Anyone signs up** with an email address: a 6-digit code is emailed to it, and entering it creates the account, the address confirmed. At that step the person chooses a password (see [Passwords](#passwords)), or keeps signing in by emailed code.
 - **Once an account has a password**, it signs in with it on every device, and no sign-in code is sent to it any more (`startSignIn` answers `{ method: 'password' }`). A forgotten password is replaced with a reset code: it only lets the person choose a new password, never signs them in, and ends the account's sessions. A signed-in account may set or change its password (the current one is asked); its other sessions end.
 - **More addresses**: an account adds an address, which counts only once confirmed by the code sent to it (`account_emails` holds confirmed addresses only). An address belongs to one account. Any confirmed address signs in; the primary one (`accounts.email`) is used for new groups and cannot be removed.
 - **Groups**: signing in never makes anyone a member. An account belongs to a group only when one of its confirmed addresses is the email of an active member of that group (`MINE`, `accountGroupIds`). Older ties made by a personal link (`members.account_id`) still count for a member with no email, or for an account with no address at all; when such an account confirms an address, its members without an email get it, and from then on it belongs by address (`needsEmail` tells an app to ask for one). No new tie of this kind is made.
 - **Invitations**: an organizer's personal link (`members.link_hash`) is a first-access invitation. `invitation(db, token)` shows what it invites to; once signed in (or signed up), `acceptInvitation` writes the person's own confirmed address on the member and uses the link up.
 - **Creating a group** needs a signed-in account with a confirmed address (`createGroup`, `needConfirmedEmail`).
 - **Sessions**: the `pl_session` cookie (HttpOnly, Secure, SameSite=Lax, for the whole domain on descaps.ca), 180 days after the last visit, extended once a day. The database keeps its SHA-256 only. `sessionAccount`, `openSession`, `closeSession`, `sessionCookies`.
-- **Signing out**: `signOut(db, req, domain)` is the handler every app serves (POST). It deletes this browser's session rows and removes the cookie for the whole domain and for the host, so the person is signed out of every app and can sign in with another account.
-- **Limits**: 30 seconds between two codes for an address, 6 codes an hour per address, 15 per IP address, 5 tries per code, 10 minutes per code; 10 wrong passwords per address and 30 per IP address in 15 minutes. Codes are stored as an HMAC under `ACCOUNTS_SECRET`, passwords as PBKDF2-SHA256 (a salt per account, the iteration count stored with it: 100,000, Cloudflare Workers' maximum).
+- **Signing out**: `signOut(db, req, domain)` is the handler every app serves (POST). It deletes this browser's session rows and removes the cookie for the whole domain and for the host, so the person is signed out of every app and can sign in with another account. « Sign out of all my devices » (`signOutEverywhere(db, req, domain)`, on « My account ») deletes every session of the account, on every device, this one included.
+- **Limits**: 30 seconds between two codes for an address, 6 codes an hour per address, 15 per IP address, 5 tries per code, 10 minutes per code; 10 wrong passwords per address and 30 per IP address in 15 minutes. Codes are stored as an HMAC under `ACCOUNTS_SECRET`; passwords as below.
 
 Each function takes `accountsConfig(db, ACCOUNTS_SECRET, dev)` and throws a `Refusal` whose text the app shows in the person's language.
+
+### Passwords
+
+- **12 characters at least**, 200 at most, every character allowed (spaces, accents, emoji), and no composition rule: a few unrelated words make a good one. The person sees it as they type: `bindPasswordHint(input, { lang, emails })` (`descaps-common/ui/account`) shows a bar in five steps and a word under the field, from the server's own rules (`passwordRules.ts`, small, without a dictionary).
+- **Not obvious**: once the person's addresses and their local parts, the apps' names (descaps, Potluck, Pigeon, Popote), a few very common words (password, motdepasse, azerty…), years and runs (abcd, 4321, qwerty, aaaa) are taken out, at least 5 characters must remain (`obviousPassword`), else `account.passwordObvious`.
+- **Not breached**: `pwned.ts` asks [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords)'s range API with only the first 5 hex characters of the password's SHA-1 and the `Add-Padding` header; the suffixes it answers are compared on the server, so neither the password nor its full hash leave it. Found: `account.passwordPwned`. If the service fails or does not answer within 2 seconds, the password is accepted and that is logged. An app's offline tests can skip the check with `accountsConfig(db, secret, dev, { breachCheck: false })`; never in production.
+- These rules apply to a new password: at sign-up, at a reset, when it is set or changed. A password set before keeps working.
+- **Hashing**: PBKDF2-SHA256, a salt per account, the iteration count stored with it (100,000, Cloudflare Workers' maximum). Since 1.5.0 the password is first HMAC'd under a **pepper**, a key derived from `ACCOUNTS_SECRET`, so a copy of the database alone does not allow guessing passwords; `accounts.pw_ver` says how each hash was made (NULL: the password itself, 1: peppered). Older hashes keep working and are made again at the next successful sign-in. Changing `ACCOUNTS_SECRET` would break every peppered password: never change it.
+
+### My account: one page in every app
+
+« My account » is the same page in Potluck, Pigeon and Popote, in each app's own look: its addresses (add, confirm by code, make primary, remove), its password (set or change, with the hint), its language, its images and « Sign out of all my devices ».
+
+- **Server**: the app mounts `accountApi(cfg, req, { app, path, body?, domain, imageBase, sendCode })` under one of its routes (e.g. `/api/account`), whatever its router; it returns `null` for a path that is not its own. `sendCode(purpose, to, code)` emails a code in the app's frame. Its routes and answers are listed at the top of `accounts/api.ts`; every answer is the page's view (`AccountPageView`). The app's router must accept a body of about 70 KB on `POST …/images` (an image as a data URL); other routes need little.
+- **Page**: `mountAccountPage(element, { api, lang, classes, request?, notify?, onChange?, onSignedOut? })` (`descaps-common/ui/account`) draws it and makes it work. `classes` gives the app's own classes (cards, buttons, fields, hints, errors, tags); its own styles are `:where()`, of no specificity. Its texts are descaps-common's (`ui/locales/<lang>.json`, loaded for the language used), so every app says the same thing. `onChange(view)` runs after every change: the app reads again what it shows itself (its session, its top bar's image). `notify(text, error?)` is the app's toast; `error` is true for a refusal that has no error line of its own. The language menu in it is a `langPicker`: the app's `bindLangPickers` handler does what a choice does, as for its header menu.
+
+### Signing in: one form in every app
+
+The sign-in form is also the same in every app, in its own look: an address; then its password when the account has one, else a 6-digit code (a new address: the code creates the account, with an optional password under the strength hint); « Forgot password » (a reset code, then a new password, then the password step); « Use another address »; « Send the code again ». Locally, without a mail key, the code the server gives back is shown. The fields carry the autocomplete tokens password managers need (`username`, `current-password`, `new-password`, `one-time-code`); a known address signs in as soon as its six digits are typed.
+
+- **Server**: `signInApi(cfg, req, { path, body?, domain, sendCode, ip?, startSession? })`, mounted under one route (e.g. `/api/auth`): `/start`, `/code`, `/password`, `/reset`, `/reset/finish`, `/signout` (POST). `sendCode(purpose, to, code, known)` emails in the app's frame; `startSession` replaces the default session opening when an app needs its own cookies.
+- **Page**: `mountSignIn(element, { api, routes?, lang, classes, note?, email?, resume?, request?, notify?, onSignedIn, returnTo? })`. An app that keeps its own routes gives them in `routes` (relative to `api`, or absolute). `note` is HTML the app has escaped (an invitation, another app waiting); `onSignedIn` reads the session again and goes back; `returnTo`, if given, is where the browser goes then.
+- **Steps** (`ui/signInFlow.ts`, tested alone): each visit starts at the address step, the last address prefilled and editable; a redraw (a change of language) keeps the step (`resume`, by default true while the page still shows the form); a code step older than a code (10 minutes) starts over; signing in forgets the address.
+
+### Images
+
+An account has **up to 6 images** of the person (`account_images`). The page makes each one a 256-pixel square in WebP, at the best quality under about 20 KB (`resizeImage`); a browser that cannot encode WebP sends JPEG. The server checks the type from the bytes and the size (48 KB at most).
+
+- The first image is the **default**; another can be made the default. In each app the person may pick **« the image used here »** (`account_app_images`); without a choice, the app shows the default. Removing an image sends the apps that used it back to the default; removing the default makes the oldest image left the default.
+- An image is served by its id (`serveImage`, under the app's `imageBase`). The id is random and never reused, so it is also the image's version: its address is cached for good, and a new image is a new address. The address needs no session: the id cannot be guessed and is only shown to the people who see the person in an app.
+- An app shows people's images with `appImageIds(db, accountIds, app)` or, for a group's members, `memberImageIds(db, groupId, app)` (a member's account as `MINE` finds it), and `imageUrl(base, id)`.
+- Potluck's photo avatars (`members.avatar`) can be copied into the accounts' images once, after migration 0003: `scripts/avatars-to-accounts.sql` (each distinct photo of an account's members, most recently seen first, 6 at most; the most recent becomes the default; running it again adds nothing; `members.avatar` is left as it is). Nothing runs it: an operator does, with `npx wrangler d1 execute potluck --remote --file node_modules/descaps-common/scripts/avatars-to-accounts.sql`.
 
 ### Account emails: one descaps-wide Resend key
 
@@ -88,7 +120,7 @@ Each app gives the email its own frame and name (`accountMail(purpose, { code, a
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.1" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.5.0" }
 ```
 
 ```ts
@@ -101,9 +133,9 @@ To release a change: merge it here, tag a new version (`git tag v1.1.0 && git pu
 
 ## Database changes
 
-`schema.sql` creates a new database. `migrations/` holds what an existing database needs, to run once on Potluck's: `0001-account-lang.sql` (1.2.0) adds `accounts.lang`; `0002-shared-accounts.sql` (1.3.0) adds passwords, `account_emails` (filled with every existing account's address, which counts as confirmed), `account_codes` and `descaps_settings`. Migrations only add: apps still on the previous version keep working until they are deployed, and every session stays valid.
+`schema.sql` creates a new database. `migrations/` holds what an existing database needs, to run once on Potluck's: `0001-account-lang.sql` (1.2.0) adds `accounts.lang`; `0002-shared-accounts.sql` (1.3.0) adds passwords, `account_emails` (filled with every existing account's address, which counts as confirmed), `account_codes` and `descaps_settings`; `0003-account-center.sql` (1.5.0) adds `accounts.pw_ver` and `accounts.image_id`, `account_images` and `account_app_images`. Migrations only add: apps still on the previous version keep working until they are deployed, and every session stays valid.
 
-**This repository owns the identity tables** (`accounts`, `account_emails`, `account_codes`, `sessions`, `device_links`, `throttle`, `descaps_settings`) and the group tables: only a migration here changes them, and only Potluck applies it, on its own database. Pigeon and Popote never change this schema (their own `migrations/` are for their own databases). The group tables (`groups`, `members`, `families`…) keep their schema.
+**This repository owns the identity tables** (`accounts`, `account_emails`, `account_codes`, `account_images`, `account_app_images`, `sessions`, `device_links`, `throttle`, `descaps_settings`) and the group tables: only a migration here changes them, and only Potluck applies it, on its own database. Pigeon and Popote never change this schema (their own `migrations/` are for their own databases). The group tables (`groups`, `members`, `families`…) keep their schema.
 
 ## Tests
 
@@ -111,7 +143,13 @@ To release a change: merge it here, tag a new version (`git tag v1.1.0 && git pu
 npm test
 ```
 
-Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migration 0002 on a 1.2.0 database.
+Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words.
+
+### Upgrading to 1.5.0
+
+1. Run `migrations/0003-account-center.sql` on Potluck's database (it only adds).
+2. Deploy Potluck, Pigeon and Popote one right after the other. Until all three run 1.5.0, a password set or upgraded in an app on 1.5.0 is peppered and is refused by an app still on 1.4.x (that app sees a wrong password).
+3. Optionally, once Potluck is deployed, copy its photo avatars into the accounts' images (`scripts/avatars-to-accounts.sql`, above).
 
 ## License
 

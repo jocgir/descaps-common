@@ -64,5 +64,13 @@
   "mail.reset.subject": "Neues Passwort für {app}",
   "mail.reset.intro": "Hier ist der Code, um ein neues Passwort für {app} ({host}) zu wählen:",
   "mail.reset.outro": "Er ist {minutes} Minuten gültig. Er meldet dich nicht an: Melde dich danach mit deinem neuen Passwort an.",
-  "mail.ignore": "Wenn du nichts angefordert hast, ignoriere diese E-Mail."
+  "mail.ignore": "Wenn du nichts angefordert hast, ignoriere diese E-Mail.",
+  "account.passwordObvious": "Dieses Passwort ist zu leicht zu erraten: Es beruht auf deiner Adresse, dem Namen einer App, einem häufigen Wort, einer Jahreszahl oder einer einfachen Folge. Füge Wörter hinzu, die nichts miteinander zu tun haben.",
+  "account.passwordPwned": "Dieses Passwort kommt in bekannten Datenlecks vor: Angreifer probieren es zuerst. Wähle ein anderes.",
+  "account.signInRequired": "Melde dich an, um fortzufahren.",
+  "account.langInvalid": "Unbekannte Sprache",
+  "account.imageTooBig": "Dieses Bild ist zu groß (höchstens {kb} KB)",
+  "account.imageType": "Dieses Bild hat kein zulässiges Format",
+  "account.tooManyImages": "Ein Konto hat höchstens {max} Bilder. Entferne zuerst eines.",
+  "account.imageNotFound": "Dieses Bild gehört nicht zu deinem Konto"
 }

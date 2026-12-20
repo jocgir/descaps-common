@@ -8,16 +8,20 @@
 // - Signing in never makes anyone a member of a group: see membership.ts.
 // Each function throws a Refusal (status, message key) that the app returns in the person's language.
 import { refuse, now, normEmail, validEmail } from '../groups/utils.ts';
-import { hashPassword, checkPassword, needsRehash, randomToken as newToken } from './crypto.ts';
+import { hashPassword, checkPassword, needsRehash, randomToken as newToken, type PasswordHash } from './crypto.ts';
+import { PASSWORD_MIN, PASSWORD_MAX, obviousPassword } from './passwordRules.ts';
+import { pwnedCount } from './pwned.ts';
 import { issueCode, checkCode, pendingEmails, throttle, underLimit } from './codes.ts';
 import { endSessions } from './session.ts';
 import type { AccountsConfig } from './config.ts';
 
-export const PASSWORD_MIN = 8, PASSWORD_MAX = 200;
+export { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
 /** Wrong passwords allowed per address, then per IP address, in 15 minutes. */
 const PW_LIMITS = { perEmail: 10, perIp: 30, windowMs: 15 * 60000 };
 
-interface AccountRow { id: string; email: string | null; pw_hash: string | null; pw_salt: string | null; pw_iter: number | null }
+interface AccountRow { id: string; email: string | null; pw_hash: string | null; pw_salt: string | null; pw_iter: number | null; pw_ver: number | null }
+const ROW = 'a.id, a.email, a.pw_hash, a.pw_salt, a.pw_iter, a.pw_ver';
+const storedOf = (a: AccountRow): PasswordHash | null => a.pw_hash ? { hash: a.pw_hash, salt: a.pw_salt!, iter: a.pw_iter!, ver: a.pw_ver ?? 0 } : null;
 
 /** A valid address in lowercase, or a refusal. */
 export function cleanEmail(raw: unknown): string {
@@ -25,20 +29,37 @@ export function cleanEmail(raw: unknown): string {
   if (!validEmail(e)) refuse(400, 'account.emailInvalid');
   return e;
 }
-function cleanPassword(raw: unknown): string {
+/** A password as typed: its length only (to check one, or before the rules of a new one). */
+function typedPassword(raw: unknown): string {
   const p = typeof raw === 'string' ? raw : '';
   if ([...p].length < PASSWORD_MIN) refuse(400, 'account.passwordTooShort', { min: PASSWORD_MIN });
   if (p.length > PASSWORD_MAX) refuse(400, 'account.passwordTooLong', { max: PASSWORD_MAX });
   return p;
 }
+/**
+ * A new password, or a refusal: 12 to 200 characters (any), not built on the person's addresses, an app's name, a
+ * common word or a simple run, and not found in known breaches (Have I Been Pwned, k-anonymity; if the service does
+ * not answer within 2 seconds, the password is accepted and that is logged).
+ */
+export async function newPassword(cfg: AccountsConfig, raw: unknown, emails: readonly (string | null)[]): Promise<string> {
+  const p = typedPassword(raw);
+  if (obviousPassword(p, emails)) refuse(400, 'account.passwordObvious');
+  if (cfg.breachCheck !== false && await pwnedCount(p, cfg.fetch ?? fetch)) refuse(400, 'account.passwordPwned');
+  return p;
+}
+/** The confirmed addresses of an account, for the rules of its new password. */
+const emailsOf = async (db: D1Database, accountId: string): Promise<string[]> =>
+  (await db.prepare('SELECT email FROM account_emails WHERE account_id=?').bind(accountId).all<{ email: string }>()).results.map(r => r.email);
+
 /** The account a confirmed address belongs to, or null. */
 export async function accountOfEmail(db: D1Database, email: string): Promise<AccountRow | null> {
-  return db.prepare('SELECT a.id, a.email, a.pw_hash, a.pw_salt, a.pw_iter FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE e.email=?')
+  return db.prepare(`SELECT ${ROW} FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE e.email=?`)
     .bind(email).first<AccountRow>();
 }
-const passwordStmt = async (db: D1Database, accountId: string, password: string): Promise<D1PreparedStatement> => {
-  const h = await hashPassword(password);
-  return db.prepare('UPDATE accounts SET pw_hash=?, pw_salt=?, pw_iter=? WHERE id=?').bind(h.hash, h.salt, h.iter, accountId);
+/** Saves a password, peppered with the apps' secret (the current PASSWORD_VERSION). */
+const passwordStmt = async (cfg: AccountsConfig, accountId: string, password: string): Promise<D1PreparedStatement> => {
+  const h = await hashPassword(password, undefined, undefined, cfg.secret);
+  return cfg.db.prepare('UPDATE accounts SET pw_hash=?, pw_salt=?, pw_iter=?, pw_ver=? WHERE id=?').bind(h.hash, h.salt, h.iter, h.ver, accountId);
 };
 /** Members tied to this account by an old personal link, with no address yet, get the account's newly confirmed one
  *  (unless another member of their group already has it): from then on they belong to their group by email. */
@@ -67,9 +88,10 @@ export async function startSignIn(cfg: AccountsConfig, o: { email: unknown; ip: 
  */
 export async function finishSignIn(cfg: AccountsConfig, o: { email: unknown; code: unknown; password?: unknown }): Promise<{ accountId: string; created: boolean }> {
   const { db } = cfg, email = cleanEmail(o.email);
-  const password = o.password ? cleanPassword(o.password) : null;
   const known = await accountOfEmail(db, email);
   if (known?.pw_hash) refuse(400, 'account.usePassword'); // a password was set since the code was sent
+  // The password is checked before the code is used up, so a refused one can be changed and the code entered again.
+  const password = o.password && !known ? await newPassword(cfg, o.password, [email]) : null;
   await checkCode(cfg, { email, purpose: 'signin', code: o.code });
   if (known) return { accountId: known.id, created: false };
   const id = newToken(9), t = now();
@@ -80,7 +102,7 @@ export async function finishSignIn(cfg: AccountsConfig, o: { email: unknown; cod
   await db.batch([
     ...(old ? [] : [db.prepare('INSERT INTO accounts (id,email,created) VALUES (?,?,?)').bind(id, email, t)]),
     db.prepare('INSERT INTO account_emails (email,account_id,confirmed) VALUES (?,?,?)').bind(email, accountId, t),
-    ...(password ? [await passwordStmt(db, accountId, password)] : [])
+    ...(password ? [await passwordStmt(cfg, accountId, password)] : [])
   ]);
   return { accountId, created: !old };
 }
@@ -92,14 +114,16 @@ export async function passwordSignIn(cfg: AccountsConfig, o: { email: unknown; p
   await underLimit(db, ip, PW_LIMITS.perIp, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
   const a = await accountOfEmail(db, email);
   if (a && !a.pw_hash) refuse(400, 'account.useCode');
-  const stored = a?.pw_hash ? { hash: a.pw_hash, salt: a.pw_salt!, iter: a.pw_iter! } : null;
+  const stored = a ? storedOf(a) : null;
   const pw = typeof o.password === 'string' ? o.password : '';
-  if (!stored || !(await checkPassword(pw, stored))) {
+  if (!stored || !(await checkPassword(pw, stored, cfg.secret))) {
     await throttle(db, 'pw:' + email, Number.MAX_SAFE_INTEGER, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
     await throttle(db, ip, Number.MAX_SAFE_INTEGER, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
     return refuse(400, 'account.wrongPassword');
   }
-  if (needsRehash(stored)) await (await passwordStmt(db, a!.id, pw)).run();
+  // An older hash (fewer iterations, or not peppered) is made again now that the password is known. Only the hash
+  // changes: an old password that would not pass today's rules still works.
+  if (needsRehash(stored)) await (await passwordStmt(cfg, a!.id, pw)).run();
   return { accountId: a!.id };
 }
 
@@ -115,11 +139,12 @@ export async function startReset(cfg: AccountsConfig, o: { email: unknown; ip: s
 /** The reset code and a new password: the password is replaced and every session of the account ends. Nobody is
  *  signed in: the person then signs in with the new password. */
 export async function finishReset(cfg: AccountsConfig, o: { email: unknown; code: unknown; password: unknown }): Promise<void> {
-  const { db } = cfg, email = cleanEmail(o.email), password = cleanPassword(o.password);
+  const { db } = cfg, email = cleanEmail(o.email);
   const a = await accountOfEmail(db, email);
   if (!a) return refuse(400, 'account.codeExpired');
+  const password = await newPassword(cfg, o.password, await emailsOf(db, a.id));
   await checkCode(cfg, { email, purpose: 'reset', code: o.code });
-  await db.batch([await passwordStmt(db, a.id, password), endSessions(db, a.id),
+  await db.batch([await passwordStmt(cfg, a.id, password), endSessions(db, a.id),
     db.prepare("DELETE FROM account_codes WHERE email=? AND purpose='signin'").bind(email),
     db.prepare("DELETE FROM throttle WHERE key=?").bind('pw:' + email)]);
 }
@@ -128,13 +153,15 @@ export async function finishReset(cfg: AccountsConfig, o: { email: unknown; code
  * sessions end; the one asking stays. From then on, it signs in with its password only.
  */
 export async function setPassword(cfg: AccountsConfig, accountId: string, o: { current?: unknown; password: unknown }, keepSession: string | null): Promise<void> {
-  const { db } = cfg, password = cleanPassword(o.password);
-  const a = await db.prepare('SELECT id, email, pw_hash, pw_salt, pw_iter FROM accounts WHERE id=?').bind(accountId).first<AccountRow>();
+  const { db } = cfg;
+  const a = await db.prepare(`SELECT ${ROW} FROM accounts a WHERE a.id=?`).bind(accountId).first<AccountRow>();
   if (!a) return refuse(404, 'account.notFound');
-  if (a.pw_hash && !(await checkPassword(typeof o.current === 'string' ? o.current : '', { hash: a.pw_hash, salt: a.pw_salt!, iter: a.pw_iter! })))
-    refuse(400, 'account.wrongPassword');
-  if (!(await db.prepare('SELECT 1 FROM account_emails WHERE account_id=?').bind(accountId).first())) refuse(400, 'account.confirmedEmailRequired');
-  await db.batch([await passwordStmt(db, accountId, password), endSessions(db, accountId, keepSession)]);
+  const stored = storedOf(a);
+  if (stored && !(await checkPassword(typeof o.current === 'string' ? o.current : '', stored, cfg.secret))) refuse(400, 'account.wrongPassword');
+  const emails = await emailsOf(db, accountId);
+  if (!emails.length) refuse(400, 'account.confirmedEmailRequired');
+  const password = await newPassword(cfg, o.password, emails);
+  await db.batch([await passwordStmt(cfg, accountId, password), endSessions(db, accountId, keepSession)]);
 }
 
 // ---------- addresses ----------

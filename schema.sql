@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   lang TEXT,                           -- the language the person chose (fr, en…), shared by every app; NULL = the browser's
   pw_hash TEXT,                        -- PBKDF2-SHA256 of the password (hex); NULL = signs in by emailed code
   pw_salt TEXT,                        -- its salt, 16 random bytes (hex), one per account
-  pw_iter INTEGER                      -- its iteration count
+  pw_iter INTEGER,                     -- its iteration count
+  pw_ver INTEGER,                      -- how it was hashed: NULL/0 = the password itself, 1 = peppered (HMAC first)
+  image_id TEXT                        -- the default image (account_images.id), NULL = none
 );
 
 -- An account's confirmed addresses (only confirmed ones: an address waiting for its code is an account_codes row).
@@ -58,6 +60,23 @@ CREATE TABLE IF NOT EXISTS account_codes (
   PRIMARY KEY (email, purpose)
 );
 CREATE INDEX IF NOT EXISTS account_codes_account ON account_codes(account_id);
+
+-- An account's images (6 at most): a square picture of the person, 256 px, WebP (JPEG where the browser cannot
+-- encode WebP), as a data: URL. The id is random and never reused, so it is also the image's cache version.
+CREATE TABLE IF NOT EXISTS account_images (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  data TEXT NOT NULL,                  -- data:image/webp;base64,…
+  created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_images_account ON account_images(account_id);
+-- The image an app shows for an account ("the image used here"); without a row, the account's default image.
+CREATE TABLE IF NOT EXISTS account_app_images (
+  account_id TEXT NOT NULL,
+  app TEXT NOT NULL,                   -- an app id: potluck, pigeon, popote
+  image_id TEXT NOT NULL,
+  PRIMARY KEY (account_id, app)
+);
 
 -- Settings shared by every app, e.g. the descaps-wide Resend key for account emails (accounts.mail), encrypted.
 CREATE TABLE IF NOT EXISTS descaps_settings (

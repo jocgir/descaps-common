@@ -38,18 +38,38 @@ export function sixDigits(): string {
 /** PBKDF2-SHA256 iterations for new passwords: Cloudflare Workers refuse more than 100,000. Each hash stores its own
  *  count, so raising it later only applies to passwords set afterwards (and to the next sign-in, see needsRehash). */
 export const PBKDF2_ITERATIONS = 100_000;
-export interface PasswordHash { hash: string; salt: string; iter: number }
+/**
+ * How new passwords are hashed. 0: PBKDF2 of the password itself (every hash made before 1.5.0). 1: PBKDF2 of the
+ * password's HMAC-SHA256 under the pepper, a key derived from ACCOUNTS_SECRET: a copy of the database alone is then of
+ * no use to guess passwords, the secret being only in the apps. Each hash stores its version (accounts.pw_ver).
+ */
+export const PASSWORD_VERSION = 1;
+export interface PasswordHash { hash: string; salt: string; iter: number; ver: number }
 
-export async function hashPassword(password: string, salt?: string, iter = PBKDF2_ITERATIONS): Promise<PasswordHash> {
+/** The pepper: a key derived from the apps' shared secret, used for nothing else. */
+const pepperOf = (secret: string): Promise<string> => hmac(secret, 'descaps:password-pepper:1');
+
+/**
+ * Hashes a password. With the apps' secret (`pepper`), the password is first HMAC'd under the pepper (version 1);
+ * without it, the password itself is hashed (version 0, only to check old hashes).
+ */
+export async function hashPassword(password: string, salt?: string, iter = PBKDF2_ITERATIONS, pepper?: string | null): Promise<PasswordHash> {
   const s = salt ?? hex(crypto.getRandomValues(new Uint8Array(16)));
-  const k = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  const clear = password.normalize('NFC');
+  const input = pepper ? await hmac(await pepperOf(pepper), clear) : clear;
+  const k = await crypto.subtle.importKey('raw', enc.encode(input), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unhex(s), iterations: iter }, k, 256);
-  return { hash: hex(bits), salt: s, iter };
+  return { hash: hex(bits), salt: s, iter, ver: pepper ? PASSWORD_VERSION : 0 };
 }
-export async function checkPassword(password: string, stored: PasswordHash): Promise<boolean> {
-  return sameText((await hashPassword(password, stored.salt, stored.iter)).hash, stored.hash);
+/** Checks a password against a stored hash of any version (a peppered one needs the apps' secret). */
+export async function checkPassword(password: string, stored: Omit<PasswordHash, 'ver'> & { ver?: number | null }, pepper?: string | null): Promise<boolean> {
+  const ver = stored.ver ?? 0;
+  if (ver > 0 && !pepper) throw new Error('A peppered password hash needs ACCOUNTS_SECRET');
+  return sameText((await hashPassword(password, stored.salt, stored.iter, ver > 0 ? pepper : null)).hash, stored.hash);
 }
-export const needsRehash = (stored: Pick<PasswordHash, 'iter'>): boolean => stored.iter < PBKDF2_ITERATIONS;
+/** A stored hash made with fewer iterations or an older version: it is made again at the next successful sign-in. */
+export const needsRehash = (stored: { iter: number; ver?: number | null }): boolean =>
+  stored.iter < PBKDF2_ITERATIONS || (stored.ver ?? 0) < PASSWORD_VERSION;
 
 // ---------- secrets kept in the database ----------
 

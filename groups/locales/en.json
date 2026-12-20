@@ -64,5 +64,13 @@
   "mail.reset.subject": "New password for {app}",
   "mail.reset.intro": "Here is the code to choose a new password on {app} ({host}):",
   "mail.reset.outro": "It is valid for {minutes} minutes. It does not sign you in: then sign in with your new password.",
-  "mail.ignore": "If you did not ask for anything, ignore this email."
+  "mail.ignore": "If you did not ask for anything, ignore this email.",
+  "account.passwordObvious": "This password is too easy to guess: it is built on your address, an app's name, a common word, a year or a simple sequence. Add words that have nothing to do with each other.",
+  "account.passwordPwned": "This password appears in known data breaches: attackers try it first. Choose another one.",
+  "account.signInRequired": "Sign in to continue.",
+  "account.langInvalid": "Unknown language",
+  "account.imageTooBig": "This image is too large (at most {kb} KB)",
+  "account.imageType": "This image is not in an accepted format",
+  "account.tooManyImages": "An account has at most {max} images. Remove one first.",
+  "account.imageNotFound": "This image is not on your account"
 }

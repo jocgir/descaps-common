@@ -18,11 +18,11 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/audience.ts` : qui est invité à un repas (règles pures) ;
 - `groups/messages.ts` et `groups/locales/<langue>.json` : tous les textes des règles des groupes montrés aux personnes ;
 - `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
-- `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
+- `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), ce que doit être un nouveau mot de passe (`passwordRules.ts`) et la vérification des mots de passe divulgués (`pwned.ts`), les images (`images.ts`), le gestionnaire de « Mon compte » (`api.ts`) et celui de la connexion (`signInApi.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
 - `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
-- `scripts/account-mail.mjs` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ;
+- `scripts/account-mail.mjs` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ; `scripts/avatars-to-accounts.sql` : copie une fois les photos d'avatar de Potluck dans les images des comptes ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
-- `ui/` : le menu des langues des pages, avec ses drapeaux (`descaps-common/ui`, plus bas).
+- `ui/` : le menu des langues des pages, avec ses drapeaux (`descaps-common/ui`, plus bas), « Mon compte », la même page dans chaque app, avec l'indice de mot de passe (`descaps-common/ui/account`, voir [Mon compte](#mon-compte--une-seule-page-dans-chaque-app)), et le formulaire de connexion (`descaps-common/ui/signin`, voir [Se connecter](#se-connecter--un-seul-formulaire-dans-chaque-app)) ; leurs textes sont dans `ui/locales/`.
 
 Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en français.
 
@@ -60,17 +60,49 @@ Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key
 
 Un seul compte pour toutes les apps de descaps.ca, servi par chaque app elle-même (ses pages, son allure) avec ce code :
 
-- **Tout le monde s'inscrit** avec une adresse courriel : un code de 6 chiffres y est envoyé, et l'entrer crée le compte, l'adresse confirmée. À cette étape, la personne choisit un mot de passe, ou continue de se connecter par code reçu par courriel.
+- **Tout le monde s'inscrit** avec une adresse courriel : un code de 6 chiffres y est envoyé, et l'entrer crée le compte, l'adresse confirmée. À cette étape, la personne choisit un mot de passe (voir [Mots de passe](#mots-de-passe)), ou continue de se connecter par code reçu par courriel.
 - **Dès qu'un compte a un mot de passe**, il se connecte avec lui sur tous ses appareils, et on ne lui envoie plus de code de connexion (`startSignIn` répond `{ method: 'password' }`). Un mot de passe oublié se remplace avec un code de réinitialisation : il sert seulement à choisir un nouveau mot de passe, ne connecte jamais, et ferme les sessions du compte. Un compte connecté peut ajouter ou changer son mot de passe (l'actuel est demandé) ; ses autres sessions se ferment.
 - **D'autres adresses** : un compte ajoute une adresse, qui compte seulement une fois confirmée par le code qu'elle reçoit (`account_emails` ne contient que des adresses confirmées). Une adresse appartient à un seul compte. Toute adresse confirmée permet de se connecter ; la principale (`accounts.email`) sert aux nouveaux groupes et ne peut pas être retirée.
 - **Les groupes** : se connecter ne fait jamais de personne un membre. Un compte fait partie d'un groupe seulement si une de ses adresses confirmées est le courriel d'un membre actif de ce groupe (`MINE`, `accountGroupIds`). Les anciens liens faits par un lien personnel (`members.account_id`) comptent encore pour un membre sans courriel, ou pour un compte sans aucune adresse ; quand un tel compte confirme une adresse, ses membres sans courriel la reçoivent, et il fait ensuite partie du groupe par son adresse (`needsEmail` dit à une app d'en demander une). Aucun nouveau lien de ce genre n'est créé.
 - **Les invitations** : le lien personnel d'un organisateur (`members.link_hash`) est une invitation pour le premier accès. `invitation(db, jeton)` montre à quoi il invite ; une fois connectée (ou inscrite), `acceptInvitation` inscrit sur le membre l'adresse confirmée de la personne elle-même et use le lien.
 - **Créer un groupe** demande un compte connecté avec une adresse confirmée (`createGroup`, `needConfirmedEmail`).
 - **Les sessions** : le témoin `pl_session` (HttpOnly, Secure, SameSite=Lax, pour tout le domaine sur descaps.ca), 180 jours après la dernière visite, prolongé une fois par jour. La base n'en garde que le SHA-256. `sessionAccount`, `openSession`, `closeSession`, `sessionCookies`.
-- **La déconnexion** : `signOut(db, req, domain)` est le gestionnaire que chaque app sert (POST). Il efface les sessions de ce navigateur et retire le témoin pour tout le domaine et pour l'hôte, si bien que la personne est déconnectée de toutes les apps et peut se connecter avec un autre compte.
-- **Les limites** : 30 secondes entre deux codes pour une adresse, 6 codes par heure par adresse, 15 par adresse IP, 5 essais par code, 10 minutes par code ; 10 mauvais mots de passe par adresse et 30 par adresse IP en 15 minutes. Les codes sont gardés en HMAC sous `ACCOUNTS_SECRET`, les mots de passe en PBKDF2-SHA256 (un sel par compte, le nombre d'itérations gardé avec : 100 000, le maximum de Cloudflare Workers).
+- **La déconnexion** : `signOut(db, req, domain)` est le gestionnaire que chaque app sert (POST). Il efface les sessions de ce navigateur et retire le témoin pour tout le domaine et pour l'hôte, si bien que la personne est déconnectée de toutes les apps et peut se connecter avec un autre compte. « Me déconnecter de tous mes appareils » (`signOutEverywhere(db, req, domain)`, dans « Mon compte ») efface toutes les sessions du compte, sur tous les appareils, celui-ci compris.
+- **Les limites** : 30 secondes entre deux codes pour une adresse, 6 codes par heure par adresse, 15 par adresse IP, 5 essais par code, 10 minutes par code ; 10 mauvais mots de passe par adresse et 30 par adresse IP en 15 minutes. Les codes sont gardés en HMAC sous `ACCOUNTS_SECRET` ; les mots de passe comme plus bas.
 
 Chaque fonction prend `accountsConfig(db, ACCOUNTS_SECRET, dev)` et lance un `Refusal` dont l'app montre le texte dans la langue de la personne.
+
+### Mots de passe
+
+- **Au moins 12 caractères**, au plus 200, tous les caractères permis (espaces, accents, émojis), et aucune règle de composition : quelques mots sans lien entre eux en font un bon. La personne le voit en tapant : `bindPasswordHint(input, { lang, emails })` (`descaps-common/ui/account`) montre sous le champ une barre en cinq crans et un mot, d'après les règles mêmes du serveur (`passwordRules.ts`, petit, sans dictionnaire).
+- **Pas évident** : une fois retirés les adresses de la personne et leur partie avant le @, les noms des apps (descaps, Potluck, Pigeon, Popote), quelques mots très courants (password, motdepasse, azerty…), les années et les suites (abcd, 4321, qwerty, aaaa), il doit rester au moins 5 caractères (`obviousPassword`), sinon `account.passwordObvious`.
+- **Pas divulgué** : `pwned.ts` interroge l'API par plage de [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords) avec seulement les 5 premiers caractères hexadécimaux du SHA-1 du mot de passe et l'en-tête `Add-Padding` ; les suffixes qu'elle répond sont comparés sur le serveur, si bien que ni le mot de passe ni son hachage complet n'en sortent. Trouvé : `account.passwordPwned`. Si le service échoue ou ne répond pas en 2 secondes, le mot de passe est accepté et c'est noté dans le journal. Les tests hors ligne d'une app peuvent sauter la vérification avec `accountsConfig(db, secret, dev, { breachCheck: false })` ; jamais en production.
+- Ces règles s'appliquent à un nouveau mot de passe : à l'inscription, à une réinitialisation, quand on le choisit ou le change. Un mot de passe choisi avant continue de marcher.
+- **Hachage** : PBKDF2-SHA256, un sel par compte, le nombre d'itérations gardé avec (100 000, le maximum de Cloudflare Workers). Depuis 1.5.0, le mot de passe passe d'abord par un HMAC sous un **poivre**, une clé tirée de `ACCOUNTS_SECRET` : une copie de la base seule ne permet pas de deviner les mots de passe ; `accounts.pw_ver` dit comment chaque hachage a été fait (NULL : le mot de passe lui-même, 1 : poivré). Les anciens hachages continuent de marcher et sont refaits à la prochaine connexion réussie. Changer `ACCOUNTS_SECRET` briserait tous les mots de passe poivrés : ne jamais le changer.
+
+### Mon compte : une seule page dans chaque app
+
+« Mon compte » est la même page dans Potluck, Pigeon et Popote, dans l'allure de chaque app : ses adresses (ajouter, confirmer par code, rendre principale, retirer), son mot de passe (le choisir ou le changer, avec l'indice), sa langue, ses images et « Me déconnecter de tous mes appareils ».
+
+- **Serveur** : l'app monte `accountApi(cfg, req, { app, path, body?, domain, imageBase, sendCode })` sous une de ses routes (p. ex. `/api/account`), quel que soit son routeur ; il rend `null` pour un chemin qui n'est pas le sien. `sendCode(but, à, code)` envoie un code dans le cadre de l'app. Ses routes et ses réponses sont listées en haut de `accounts/api.ts` ; chaque réponse est la vue de la page (`AccountPageView`). Le routeur de l'app doit accepter un corps d'environ 70 Ko sur `POST …/images` (une image en URL de données) ; les autres routes demandent peu.
+- **Page** : `mountAccountPage(élément, { api, lang, classes, request?, notify?, onChange?, onSignedOut? })` (`descaps-common/ui/account`) la dessine et la fait marcher. `classes` donne les classes de l'app (cartes, boutons, champs, indices, erreurs, étiquettes) ; ses propres styles sont en `:where()`, sans spécificité. Ses textes sont ceux de descaps-common (`ui/locales/<langue>.json`, chargés pour la langue utilisée), si bien que chaque app dit la même chose. `onChange(vue)` suit chaque changement : l'app relit ce qu'elle montre elle-même (sa session, l'image de sa barre du haut). `notify(texte, erreur?)` est le toast de l'app ; `erreur` est vrai pour un refus qui n'a pas de ligne d'erreur à lui. Le menu des langues qu'elle montre est un `langPicker` : le gestionnaire `bindLangPickers` de l'app fait ce que fait un choix, comme pour le menu de son en-tête.
+
+### Se connecter : un seul formulaire dans chaque app
+
+Le formulaire de connexion est lui aussi le même dans chaque app, dans son allure : une adresse ; puis son mot de passe si le compte en a un, sinon un code de 6 chiffres (une nouvelle adresse : le code crée le compte, avec un mot de passe facultatif sous l'indice de solidité) ; « Mot de passe oublié » (un code de réinitialisation, un nouveau mot de passe, puis l'étape du mot de passe) ; « Utiliser une autre adresse » ; « Renvoyer le code ». En local, sans clé de courriel, le code rendu par le serveur est affiché. Les champs portent les jetons autocomplete dont les gestionnaires de mots de passe ont besoin (`username`, `current-password`, `new-password`, `one-time-code`) ; une adresse connue se connecte dès que ses six chiffres sont tapés.
+
+- **Serveur** : `signInApi(cfg, req, { path, body?, domain, sendCode, ip?, startSession? })`, monté sous une route (p. ex. `/api/auth`) : `/start`, `/code`, `/password`, `/reset`, `/reset/finish`, `/signout` (POST). `sendCode(but, à, code, connu)` envoie dans le cadre de l'app ; `startSession` remplace l'ouverture de session par défaut quand une app a besoin de ses propres témoins.
+- **Page** : `mountSignIn(élément, { api, routes?, lang, classes, note?, email?, resume?, request?, notify?, onSignedIn, returnTo? })`. Une app qui garde ses propres routes les donne dans `routes` (relatives à `api`, ou absolues). `note` est du HTML que l'app a échappé (une invitation, une autre app qui attend) ; `onSignedIn` relit la session et revient en arrière ; `returnTo`, s'il est donné, est où va ensuite le navigateur.
+- **Étapes** (`ui/signInFlow.ts`, testé seul) : chaque visite commence à l'étape de l'adresse, la dernière adresse préremplie et modifiable ; un redessin (un changement de langue) garde l'étape (`resume`, vrai par défaut tant que la page montre encore le formulaire) ; une étape de code plus vieille qu'un code (10 minutes) recommence ; se connecter oublie l'adresse.
+
+### Images
+
+Un compte a **jusqu'à 6 images** de la personne (`account_images`). La page fait de chacune un carré de 256 pixels en WebP, à la meilleure qualité sous environ 20 Ko (`resizeImage`) ; un navigateur qui ne sait pas encoder le WebP envoie du JPEG. Le serveur vérifie le type d'après les octets, et la taille (48 Ko au plus).
+
+- La première image est celle **par défaut** ; une autre peut le devenir. Dans chaque app, la personne peut choisir **« l'image utilisée ici »** (`account_app_images`) ; sans choix, l'app montre celle par défaut. Retirer une image ramène à celle par défaut les apps qui l'utilisaient ; retirer celle par défaut fait de la plus ancienne qui reste la nouvelle image par défaut.
+- Une image est servie par son identifiant (`serveImage`, sous l'`imageBase` de l'app). L'identifiant est aléatoire et jamais réutilisé : c'est aussi la version de l'image, si bien que son adresse est gardée en cache pour de bon, et qu'une nouvelle image a une nouvelle adresse. L'adresse ne demande pas de session : l'identifiant ne se devine pas et n'est montré qu'aux personnes qui voient la personne dans une app.
+- Une app montre les images des gens avec `appImageIds(db, accountIds, app)` ou, pour les membres d'un groupe, `memberImageIds(db, groupId, app)` (le compte d'un membre tel que `MINE` le trouve), et `imageUrl(base, id)`.
+- Les photos d'avatar de Potluck (`members.avatar`) peuvent être copiées une fois dans les images des comptes, après la migration 0003 : `scripts/avatars-to-accounts.sql` (chaque photo différente des membres d'un compte, la plus récemment vue d'abord, 6 au plus ; la plus récente devient celle par défaut ; le relancer n'ajoute rien ; `members.avatar` reste tel quel). Rien ne le lance : une personne le fait, avec `npx wrangler d1 execute potluck --remote --file node_modules/descaps-common/scripts/avatars-to-accounts.sql`.
 
 ### Courriels des comptes : une seule clé Resend pour descaps
 
@@ -88,7 +120,7 @@ Chaque app donne au courriel son propre cadre et son nom (`accountMail(but, { co
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.1" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.5.0" }
 ```
 
 ```ts
@@ -101,9 +133,9 @@ Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (
 
 ## Changements de base
 
-`schema.sql` crée une nouvelle base. `migrations/` contient ce qu'il faut à une base existante, à lancer une fois sur celle de Potluck : `0001-account-lang.sql` (1.2.0) ajoute `accounts.lang` ; `0002-shared-accounts.sql` (1.3.0) ajoute les mots de passe, `account_emails` (rempli avec l'adresse de chaque compte existant, qui compte comme confirmée), `account_codes` et `descaps_settings`. Les migrations ne font qu'ajouter : les apps encore à la version précédente continuent de marcher jusqu'à leur déploiement, et chaque session reste valide.
+`schema.sql` crée une nouvelle base. `migrations/` contient ce qu'il faut à une base existante, à lancer une fois sur celle de Potluck : `0001-account-lang.sql` (1.2.0) ajoute `accounts.lang` ; `0002-shared-accounts.sql` (1.3.0) ajoute les mots de passe, `account_emails` (rempli avec l'adresse de chaque compte existant, qui compte comme confirmée), `account_codes` et `descaps_settings` ; `0003-account-center.sql` (1.5.0) ajoute `accounts.pw_ver` et `accounts.image_id`, `account_images` et `account_app_images`. Les migrations ne font qu'ajouter : les apps encore à la version précédente continuent de marcher jusqu'à leur déploiement, et chaque session reste valide.
 
-**Ce dépôt est le propriétaire des tables d'identité** (`accounts`, `account_emails`, `account_codes`, `sessions`, `device_links`, `throttle`, `descaps_settings`) et des tables des groupes : seule une migration d'ici les change, et seul Potluck l'applique, sur sa propre base. Pigeon et Popote ne changent jamais ce schéma (leurs `migrations/` sont pour leurs propres bases). Les tables des groupes (`groups`, `members`, `families`…) gardent leur schéma.
+**Ce dépôt est le propriétaire des tables d'identité** (`accounts`, `account_emails`, `account_codes`, `account_images`, `account_app_images`, `sessions`, `device_links`, `throttle`, `descaps_settings`) et des tables des groupes : seule une migration d'ici les change, et seul Potluck l'applique, sur sa propre base. Pigeon et Popote ne changent jamais ce schéma (leurs `migrations/` sont pour leurs propres bases). Les tables des groupes (`groups`, `members`, `families`…) gardent leur schéma.
 
 ## Tests
 
@@ -111,7 +143,13 @@ Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (
 npm test
 ```
 
-Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et la migration 0002 sur une base 1.2.0.
+Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et les migrations 0002 et 0003 sur une base 1.2.0. `test/account-center.test.ts` couvre les règles des mots de passe, la vérification des mots de passe divulgués (le service simulé : seul le préfixe envoyé, l'en-tête de remplissage, une panne ou un délai dépassé laissent passer le mot de passe), le poivre et la mise à jour des anciens hachages, les images (types, taille, 6 au plus, celle par défaut, le choix de chaque app, les images des membres, l'adresse en cache), « Me déconnecter de tous mes appareils », le gestionnaire de « Mon compte » et le script de copie des avatars. `test/sign-in.test.ts` mène les étapes de la connexion contre `signInApi` : un nouveau compte par code avec son mot de passe, l'étape du mot de passe, « Mot de passe oublié », « Renvoyer », « Utiliser une autre adresse », ce que gardent une nouvelle visite et un redessin, les routes propres aux apps. `test/ui/accountPage.test.ts` vérifie les catalogues de la page et les mots de l'indice de mot de passe.
+
+### Passer à 1.5.0
+
+1. Lancer `migrations/0003-account-center.sql` sur la base de Potluck (elle ne fait qu'ajouter).
+2. Déployer Potluck, Pigeon et Popote l'un juste après l'autre. Tant que les trois ne sont pas en 1.5.0, un mot de passe choisi ou mis à jour dans une app en 1.5.0 est poivré, et une app encore en 1.4.x le refuse (elle croit à un mauvais mot de passe).
+3. Au besoin, une fois Potluck déployé, copier ses photos d'avatar dans les images des comptes (`scripts/avatars-to-accounts.sql`, plus haut).
 
 ## Licence
 
