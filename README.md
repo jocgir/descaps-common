@@ -21,7 +21,8 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
 - `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
 - `scripts/account-mail.ts`: prints the SQL that saves the descaps-wide Resend key, encrypted;
-- `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything.
+- `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
+- `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below).
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
 
@@ -36,7 +37,22 @@ The apps are multilingual: no sentence lives in the code, only a message key. Th
 - `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` format through `Intl`;
 - `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) lists what a set of catalogs lacks: a key missing in a language, a key unknown in French, invalid ICU, other arguments than in French. Each repository's tests call it on its own catalogs.
 
-To add a language: add it to `LANGS`, `LANG_NAMES` and the locales in `i18n/index.ts`, then add its catalog here and in each app; the tests say what is missing.
+To add a language: add it to `LANGS`, `LANG_NAMES` and the locales in `i18n/index.ts`, give it a flag in `ui/flags.ts` (`FLAG_OF`), then add its catalog here and in each app; the tests say what is missing.
+
+### The language menu
+
+`descaps-common/ui` is the language menu every app shows: one row per language, with a small flag and its name in itself. Flag emoji do not render on Windows, so the flags are inline SVG (`ui/flags.ts`), 3:2, from the [country-flag-icons](https://www.npmjs.com/package/country-flag-icons) package (MIT; only the flags used are imported); Québec's, which it lacks, is drawn there. They are decorative (`aria-hidden`), 22 pixels wide, with rounded corners and a faint outline. A native `<select>` cannot show an image, so the menu is a custom dropdown with the semantics of a select-only combobox (WAI-ARIA) whose popup is a tree: a button that keeps the focus, and one row per language. A language offered in several regions (below) has a › that opens its regions under it; choosing its row takes its default region (the current one, else the browser's, else the language's own). ↓ ↑ Home End PageUp PageDown move, → opens a language's regions then enters them, ← goes back and closes them, Enter or Space choose, Escape closes, typing letters jumps to a language; a tap works the same on a phone, the › being its own target. Nested flyout menus were set aside: they work badly with a finger or a keyboard.
+
+- `langPicker(choice, { label, name?, className?, langs?, align? })` returns the menu's HTML for a template; `label` is its accessible name in the page's language;
+- `bindLangPickers(onChoose)` makes every menu of the page work, once, even after it is drawn again; the app decides what a choice does (its cookie, the account's language) in `onChoose(choice)`. After a redraw, the focus goes back to the menu of the same `name`;
+- the styles come with `bindLangPickers` and have no specificity (`:where`), so the app's CSS wins; `--lp-bg`, `--lp-ink`, `--lp-line` and `--lp-active` colour the list, which otherwise follows the page's light or dark scheme;
+- `langFlag(lang)` and `flagSvg(flag)` give a flag alone.
+
+A language is spoken in several countries; `FLAG_OF` picks each flag: French shows Québec's flag, English Canada's, Spanish Spain's, Portuguese Brazil's (its locale is pt-BR), each other language its country's, and each regional choice its region's (France, United States, United Kingdom, Mexico, Portugal).
+
+### Regional choices
+
+Some languages are offered in several regions: French in Canada (`fr`) and France (`fr-FR`), English in Canada (`en`), the United States (`en-US`) and the United Kingdom (`en-GB`), Spanish in Spain (`es`) and Mexico (`es-MX`), Portuguese in Brazil (`pt`) and Portugal (`pt-PT`). A regional choice (`VARIANTS`, `LangChoice`, all of them in menu order in `LANG_CHOICES`, named by `CHOICE_NAMES`) has the catalogs of its language (`langOf('fr-FR')` is `fr`) and its own locale for dates, numbers and money (in France: day/month/year rather than year-month-day, 40 $CA rather than 40 $). The `lang` cookie holds the choice; `pageChoice(cookie, navigator.languages, accountLang)` reads it for a page (a browser set to en-GB gets it too, with no choice made), and `t`, `formatDate`, `formatMoney`… accept it. Everything that needs only a language reads the base: `langFromCookie`, `pickLang`, `pageLang` give `fr` for `fr-FR`, and an account keeps the language, not the region (an app sends `langOf(choice)` to it), so the region follows the person across the apps of the domain through the cookie, but not to another device.
 
 A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, params?)`; each app returns it as JSON with `refusal.text(lang)`. Guest-list labels (`audienceText(audience, families, lang)`) and the default dish categories of a new group (`defaultCategories(lang)`, used by `createGroup(db, account, body, lang)` and `newGroupStmts({ …, lang })`) follow the language too.
 
@@ -72,7 +88,7 @@ Each app gives the email its own frame and name (`accountMail(purpose, { code, a
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.1" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.0" }
 ```
 
 ```ts

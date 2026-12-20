@@ -1,0 +1,10 @@
+{
+  // ui/: code that runs in a page (the language menu), so with the DOM's types instead of the Workers' ones.
+  // Its tests (test/ui/) are checked here too. npm run typecheck checks both configurations.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["ui/**/*", "test/ui/**/*"]
+}

@@ -21,7 +21,8 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
 - `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
 - `scripts/account-mail.ts` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ;
-- `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout.
+- `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
+- `ui/` : le menu des langues des pages, avec ses drapeaux (`descaps-common/ui`, plus bas).
 
 Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en français.
 
@@ -36,7 +37,22 @@ Les apps sont multilingues : aucune phrase ne vit dans le code, seulement une cl
 - `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` passent par `Intl` ;
 - `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) liste ce qui manque à des catalogues : une clé absente d'une langue, une clé inconnue en français, de l'ICU invalide, d'autres arguments qu'en français. Les tests de chaque dépôt l'appellent sur ses propres catalogues.
 
-Pour ajouter une langue : l'ajouter à `LANGS`, `LANG_NAMES` et aux locales dans `i18n/index.ts`, puis ajouter son catalogue ici et dans chaque app ; les tests disent ce qui manque.
+Pour ajouter une langue : l'ajouter à `LANGS`, `LANG_NAMES` et aux locales dans `i18n/index.ts`, lui donner un drapeau dans `ui/flags.ts` (`FLAG_OF`), puis ajouter son catalogue ici et dans chaque app ; les tests disent ce qui manque.
+
+### Le menu des langues
+
+`descaps-common/ui` est le menu des langues de toutes les apps : une ligne par langue, avec un petit drapeau et son nom dans sa propre langue. Les émojis de drapeaux ne s'affichent pas sous Windows, donc les drapeaux sont en SVG intégré (`ui/flags.ts`), en 3:2, tirés du paquet [country-flag-icons](https://www.npmjs.com/package/country-flag-icons) (MIT ; seuls les drapeaux utilisés sont importés) ; celui du Québec, qu'il n'a pas, est dessiné là. Ils sont décoratifs (`aria-hidden`), larges de 22 pixels, aux coins arrondis et au contour discret. Un `<select>` natif ne peut pas montrer d'image : le menu est donc une liste déroulante sur mesure, avec la sémantique d'une liste déroulante à sélection seule (WAI-ARIA) dont la fenêtre est un arbre : un bouton qui garde le focus, et une ligne par langue. Une langue offerte dans plusieurs régions (plus bas) a un › qui ouvre ses régions en dessous ; choisir sa ligne prend sa région par défaut (l'actuelle, sinon celle du navigateur, sinon celle de la langue). ↓ ↑ Début Fin PgPréc PgSuiv déplacent, → ouvre les régions d'une langue puis y entre, ← revient et les ferme, Entrée ou Espace choisissent, Échap ferme, taper des lettres saute à une langue ; un toucher fait de même sur un téléphone, le › étant sa propre cible. Les sous-menus en cascade ont été écartés : ils marchent mal au doigt ou au clavier.
+
+- `langPicker(choice, { label, name?, className?, langs?, align? })` rend le HTML du menu pour un gabarit ; `label` est son nom accessible dans la langue de la page ;
+- `bindLangPickers(onChoose)` fait marcher tous les menus de la page, une seule fois, même redessinés ; l'app décide de ce que fait un choix (son témoin, la langue du compte) dans `onChoose(choice)`. Après un redessin, le focus revient au menu du même `name` ;
+- les styles viennent avec `bindLangPickers` et n'ont aucune spécificité (`:where`), donc le CSS de l'app l'emporte ; `--lp-bg`, `--lp-ink`, `--lp-line` et `--lp-active` colorent la liste, qui suit sinon le thème clair ou sombre de la page ;
+- `langFlag(lang)` et `flagSvg(flag)` donnent un drapeau seul.
+
+Une langue se parle dans plusieurs pays ; `FLAG_OF` choisit chaque drapeau : le français montre le drapeau du Québec, l'anglais celui du Canada, l'espagnol celui de l'Espagne, le portugais celui du Brésil (sa locale est pt-BR), chaque autre langue celui de son pays, et chaque choix régional celui de sa région (France, États-Unis, Royaume-Uni, Mexique, Portugal).
+
+### Choix régionaux
+
+Certaines langues sont offertes dans plusieurs régions : le français au Canada (`fr`) et en France (`fr-FR`), l'anglais au Canada (`en`), aux États-Unis (`en-US`) et au Royaume-Uni (`en-GB`), l'espagnol en Espagne (`es`) et au Mexique (`es-MX`), le portugais au Brésil (`pt`) et au Portugal (`pt-PT`). Un choix régional (`VARIANTS`, `LangChoice`, tous dans l'ordre du menu dans `LANG_CHOICES`, nommés par `CHOICE_NAMES`) a les catalogues de sa langue (`langOf('fr-FR')` vaut `fr`) et sa propre locale pour les dates, les nombres et l'argent (en France : jour/mois/année plutôt qu'année-mois-jour, 40 $CA plutôt que 40 $). Le témoin `lang` garde le choix ; `pageChoice(cookie, navigator.languages, accountLang)` le lit pour une page (un navigateur réglé en en-GB l'obtient aussi, sans rien choisir), et `t`, `formatDate`, `formatMoney`… l'acceptent. Tout ce qui n'a besoin que d'une langue lit la langue de base : `langFromCookie`, `pickLang`, `pageLang` donnent `fr` pour `fr-FR`, et un compte garde la langue, pas la région (une app lui envoie `langOf(choice)`) ; la région suit donc la personne d'une app à l'autre du domaine par le témoin, mais pas sur un autre appareil.
 
 Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key, params?)` ; chaque app le rend en JSON avec `refusal.text(lang)`. Les libellés des listes d'invités (`audienceText(audience, families, lang)`) et les catégories de plats d'un nouveau groupe (`defaultCategories(lang)`, utilisées par `createGroup(db, account, body, lang)` et `newGroupStmts({ …, lang })`) suivent aussi la langue.
 
@@ -72,7 +88,7 @@ Chaque app donne au courriel son propre cadre et son nom (`accountMail(but, { co
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.1" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.0" }
 ```
 
 ```ts

@@ -1,7 +1,7 @@
 // The i18n runtime: choosing a language, ICU messages, Intl formatting, catalog checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickLang, pageLang, langFromAccept, langCookie, createI18n, formatDate, formatMoney, formatNumber, formatPercent, formatList, locale, LANGS, LANG_NAMES } from '../i18n/index.ts';
+import { pickLang, pageLang, pageChoice, choiceFromCookie, langFromAccept, langCookie, createI18n, formatDate, formatMoney, formatNumber, formatPercent, formatList, locale, langOf, isLang, isLangChoice, LANGS, LANG_NAMES, LANG_CHOICES, CHOICE_NAMES } from '../i18n/index.ts';
 import { checkCatalogs } from '../i18n/check.ts';
 
 const req = (headers: Record<string, string>) => new Request('https://descaps.test/', { headers });
@@ -75,4 +75,37 @@ test('checkCatalogs: missing, extra, invalid and mismatched messages', () => {
   assert.ok(problems.includes('en: b is not in French'));
   assert.ok(problems.some(p => p.startsWith('de: a has arguments {m}')));
   assert.ok(problems.some(p => p.startsWith('it: a is not valid ICU')));
+});
+
+test('regional choices: fr-FR uses the French catalogs, formats as in France, and reads as fr where a language is needed', () => {
+  assert.deepEqual(LANG_CHOICES.slice(0, 3), ['fr', 'fr-FR', 'en']);
+  assert.deepEqual(LANG_CHOICES.slice(3, 7), ['en-US', 'en-GB', 'es', 'es-MX']);
+  assert.equal(LANG_CHOICES.length, LANGS.length + 5);
+  assert.equal(pageChoice('', ['en-GB', 'fr']), 'en-GB');
+  assert.equal(pageChoice('', ['pt-PT']), 'pt-PT');
+  assert.equal(pageChoice('', ['en-AU']), 'en', 'a region not offered: the language');
+  assert.equal(CHOICE_NAMES['fr-FR'], 'Français (France)');
+  assert.equal(CHOICE_NAMES.fr, 'Français (Canada)');
+  assert.equal(CHOICE_NAMES.de, LANG_NAMES.de);
+  assert.ok(isLangChoice('fr-FR') && !isLang('fr-FR') && !isLangChoice('fr-BE'));
+  assert.equal(langOf('fr-FR'), 'fr');
+  assert.equal(locale('fr-FR'), 'fr-FR');
+  assert.equal(choiceFromCookie('a=1; lang=fr-fr'), 'fr-FR', 'any case');
+  assert.equal(choiceFromCookie('lang=fr-BE'), null);
+  assert.equal(pickLang(req({ Cookie: 'lang=fr-FR', 'Accept-Language': 'en' })), 'fr');
+  assert.equal(pickLang(req({}), 'fr-FR'), 'fr', 'an account holding a choice');
+  assert.equal(pageLang('lang=fr-FR', ['en']), 'fr');
+  assert.equal(pageChoice('lang=fr-FR', ['en']), 'fr-FR');
+  assert.equal(pageChoice('', ['en'], 'fr-FR'), 'fr-FR');
+  assert.equal(pageChoice('', ['fr-FR', 'en']), 'fr-FR', 'a browser in France');
+  assert.equal(pageChoice('', ['fr-CA', 'fr-FR']), 'fr');
+  assert.equal(pageChoice('', ['fr-BE']), 'fr');
+  assert.equal(pageChoice('lang=de', ['fr-FR']), 'de');
+  assert.match(langCookie('fr-FR'), /^lang=fr-FR;/);
+  assert.equal(formatDate('fr-FR', '2026-12-24', { dateStyle: 'short' }), '24/12/2026');
+  assert.equal(formatDate('fr', '2026-12-24', { dateStyle: 'short' }), '2026-12-24');
+  const { t } = createI18n<'n'>({ fr: { n: '{n, number} {d, date, short}' } });
+  const d = new Date('2026-12-24T12:00:00');
+  assert.equal(t('fr-FR', 'n', { n: 1.5, d }), '1,5 24/12/26');
+  assert.equal(t('fr', 'n', { n: 1.5, d }), '1,5 26-12-24');
 });
