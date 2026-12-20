@@ -336,7 +336,8 @@ test('« My account » handler: view, addresses, password, language, images, the
   v = await view('POST', '/images', { data: image('webp') });
   const first = v.images[0].id;
   v = await view('POST', '/images', { data: image('webp', 3000) });
-  const second = v.images[1].id;
+  // Two images added in the same millisecond keep no order between them: the second is the one that is not the first.
+  const second = v.images.find(i => i.id !== first)!.id;
   assert.equal(v.used, first);
   v = await view('POST', '/images/here', { id: second });
   assert.deepEqual([v.here, v.used, v.default], [second, second, first]);

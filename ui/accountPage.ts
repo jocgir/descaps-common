@@ -200,12 +200,9 @@ export async function mountAccountPage(el: HTMLElement, o: AccountPageOptions): 
   /** Runs an action: its button waits, a refusal shows in the nearest error line (or the given one). */
   async function act(from: Element, run: () => Promise<void>, errorLine?: Element | null): Promise<void> {
     // The nearest error line: the first of the action's row, form or section that holds one (a form inside a row has none).
-    let err: HTMLElement | null = null;
-    for (let at: Element | null = from; !errorLine && at && !err; at = at.parentElement?.closest('li, form, section') ?? null) {
-      at = at.closest('li, form, section');
-      err = at?.querySelector<HTMLElement>('.ap-error') ?? null;
-    }
-    if (errorLine) err = errorLine as HTMLElement;
+    let err = (errorLine ?? null) as HTMLElement | null;
+    for (let at = from.closest('li, form, section'); !err && at; at = at.parentElement?.closest('li, form, section') ?? null)
+      err = at.querySelector<HTMLElement>('.ap-error');
     const button = from instanceof HTMLButtonElement ? from : from.querySelector<HTMLButtonElement>('button[type=submit]');
     if (button) button.disabled = true;
     if (err) err.textContent = '';
