@@ -9,6 +9,9 @@
 import { refuse, now, rid } from '../groups/utils.ts';
 import { APP_IDS, type AppId } from '../apps/index.ts';
 import { unb64 } from './crypto.ts';
+import type { AccountImages } from './pageTypes.ts';
+
+export type { AccountImage, AccountImages } from './pageTypes.ts';
 
 export const MAX_IMAGES = 6;
 /** The square side the page makes, in pixels. */
@@ -18,16 +21,6 @@ export const IMAGE_MAX_BYTES = 48 * 1024;
 /** The image types accepted, read from the bytes: WebP, or JPEG from a browser that cannot encode WebP. */
 const TYPES = ['image/webp', 'image/jpeg'] as const;
 
-export interface AccountImage { id: string; url: string; default: boolean }
-export interface AccountImages {
-  images: AccountImage[];
-  /** The default image's id, or null. */
-  default: string | null;
-  /** The image this app was told to use, or null (then it uses the default). */
-  here: string | null;
-  /** What this app shows: its choice, else the default, or null. */
-  used: string | null;
-}
 
 export const isAppId = (x: unknown): x is AppId => typeof x === 'string' && (APP_IDS as readonly string[]).includes(x);
 /** The cacheable address of an image, under the app's route for images (e.g. /api/account/images). */

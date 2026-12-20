@@ -2,6 +2,8 @@
 // and the image each app uses, « Sign out of all my devices », and the « My account » handler every app mounts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { memoryD1, sql, rows } from './d1.ts';
 import {
   accountsConfig, startSignIn, finishSignIn, passwordSignIn, startReset, finishReset, setPassword, openSession, sessionAccount,
@@ -344,4 +346,35 @@ test('« My account » handler: view, addresses, password, language, images, the
   const out = await call('POST', '/signout-everywhere');
   assert.deepEqual(await out!.json(), { ok: true, ended: 1 });
   await refused(call('GET', ''), 401, 'account.signInRequired');
+});
+
+test('the one-time avatar copy: each member photo becomes an image of its account, once, 6 at most', async () => {
+  const script = readFileSync(fileURLToPath(import.meta.url).replace(/test\/account-center\.test\.ts$/, 'scripts/avatars-to-accounts.sql'), 'utf8');
+  const db = memoryD1(), cfg = cfgOf(db);
+  const { accountId: a } = await signUp(cfg, 'a@x.test');
+  unwait(db);
+  const { accountId: b } = await signUp(cfg, 'b@x.test');
+  const p = (n: number) => image('jpeg', 500 + n);
+  sql(db, `INSERT INTO accounts (id,email,created) VALUES ('old',NULL,'${T}');
+    INSERT INTO groups (id,name,created) VALUES ('g1','G','${T}'), ('g2','H','${T}'), ('g3','I','${T}');
+    INSERT INTO members (id,group_id,name,email,account_id,created,last_seen,avatar) VALUES
+      ('m1','g1','A','a@x.test',NULL,'${T}','2026-03-01','${p(1)}'),
+      ('m2','g2','A','a@x.test',NULL,'${T}','2026-05-01','${p(2)}'),
+      ('m3','g3','A again','a@x.test',NULL,'${T}','2026-01-01','${p(2)}'),
+      ('m4','g1','Old',NULL,'old','${T}',NULL,'${p(3)}'),
+      ('m5','g1','Emoji','b@x.test',NULL,'${T}',NULL,'🎅'),
+      ('m6','g1','Nobody','z@x.test',NULL,'${T}',NULL,'${p(4)}')`);
+  for (let i = 0; i < 5; i++) await addImage(db, b, image('webp', 700 + i));
+  sql(db, `INSERT INTO members (id,group_id,name,email,created,avatar) VALUES ('m7','g2','B','b@x.test','${T}','${p(5)}'), ('m8','g3','B','b@x.test','${T}','${p(6)}')`);
+  sql(db, script);
+  const ofA = rows<{ id: string; data: string }>(db, 'SELECT id, data FROM account_images WHERE account_id=? ORDER BY created, id', a);
+  assert.deepEqual(ofA.map(r => r.data), [p(2), p(1)], 'one image per distinct photo, the most recent first');
+  assert.deepEqual(rows(db, 'SELECT image_id FROM accounts WHERE id=?', a), [{ image_id: ofA[0].id }], 'the most recent is the default');
+  assert.equal(rows(db, "SELECT 1 FROM account_images WHERE account_id='old'").length, 1, 'an old link tie counts');
+  assert.equal(rows(db, 'SELECT 1 FROM account_images WHERE account_id=?', b).length, 6, 'never more than 6');
+  assert.equal(rows(db, 'SELECT 1 FROM account_images WHERE data=?', p(4)).length, 0, 'no account, no copy');
+  const before = rows(db, 'SELECT id FROM account_images ORDER BY id');
+  sql(db, script);
+  assert.deepEqual(rows(db, 'SELECT id FROM account_images ORDER BY id'), before, 'running it again adds nothing');
+  assert.equal((await memberImageIds(db, 'g1', 'potluck')).m1, ofA[0].id);
 });

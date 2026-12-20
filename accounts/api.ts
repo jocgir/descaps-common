@@ -28,23 +28,10 @@ import { sessionAccount, signOutEverywhere, type SessionAccount } from './sessio
 import { accountEmails, startAddEmail, finishAddEmail, makePrimary, removeEmail, setPassword } from './accounts.ts';
 import { needsEmail } from './membership.ts';
 import { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
-import { MAX_IMAGES, accountImages, addImage, chooseAppImage, removeImage, serveImage, setDefaultImage, type AccountImages } from './images.ts';
+import { MAX_IMAGES, accountImages, addImage, chooseAppImage, removeImage, serveImage, setDefaultImage } from './images.ts';
+import type { AccountPageView } from './pageTypes.ts';
 
-/** What « My account » shows. */
-export interface AccountPageView extends AccountImages {
-  emails: { email: string; primary: boolean }[];
-  pending: string[];
-  password: boolean;
-  /** An old account without a confirmed address: the page asks for one first. */
-  needsEmail: boolean;
-  lang: Lang | null;
-  app: AppId;
-  maxImages: number;
-  passwordMin: number;
-  passwordMax: number;
-  /** Locally, without a mail key: the code just "sent". */
-  devCode?: string;
-}
+export type { AccountPageView } from './pageTypes.ts';
 
 export interface AccountApiOptions {
   /** The app serving the page: its « image used here ». */
