@@ -2,7 +2,7 @@
 // flags are drawn here, each in a 3:2 frame (viewBox 0 0 30 20), simplified to what still reads at 21×14 pixels:
 // no coats of arms, no ids (a page may show the same flag many times, and an id must be unique).
 // A language is spoken in several countries: FLAG_OF says which flag each language shows. Change it there.
-import type { Lang } from '../i18n/index.ts';
+import type { LangChoice } from '../i18n/index.ts';
 
 const rect = (fill: string, x: number, y: number, w: number, h: number): string =>
   `<path fill="${fill}" d="M${x} ${y}h${w}v${h}h${-w}z"/>`;
@@ -54,11 +54,11 @@ export const FLAGS = {
 export type Flag = keyof typeof FLAGS;
 
 /**
- * The flag each language shows. French is the Québec flag and English Canada's (the apps are made in Québec);
- * Portuguese is Brazil's, as its locale is pt-BR. Other choices are ready: france, uk, usa.
+ * The flag each language (or regional choice) shows. French is the Québec flag, French of France France's, and
+ * English Canada's (the apps are made in Québec); Portuguese is Brazil's, as its locale is pt-BR. Also drawn: uk, usa.
  */
-export const FLAG_OF: Record<Lang, Flag> = {
-  fr: 'quebec', en: 'canada', es: 'spain', pt: 'brazil', de: 'germany', it: 'italy',
+export const FLAG_OF: Record<LangChoice, Flag> = {
+  fr: 'quebec', 'fr-FR': 'france', en: 'canada', es: 'spain', pt: 'brazil', de: 'germany', it: 'italy',
   zh: 'china', ja: 'japan', ru: 'russia', ko: 'korea', hi: 'india', ht: 'haiti',
 };
 
@@ -67,4 +67,4 @@ export const flagSvg = (flag: Flag, className = 'lp-flag'): string =>
   `<svg class="${className}" viewBox="0 0 30 20" width="21" height="14" aria-hidden="true" focusable="false">${FLAGS[flag]}</svg>`;
 
 /** A language's flag, as an inline SVG. */
-export const langFlag = (lang: Lang, className?: string): string => flagSvg(FLAG_OF[lang], className);
+export const langFlag = (lang: LangChoice, className?: string): string => flagSvg(FLAG_OF[lang], className);

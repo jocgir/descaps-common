@@ -43,12 +43,16 @@ To add a language: add it to `LANGS`, `LANG_NAMES` and the locales in `i18n/inde
 
 `descaps-common/ui` is the language menu every app shows: each language with a small flag and its name in itself. Flag emoji do not render on Windows, so the flags are inline SVG (`ui/flags.ts`), drawn in a 3:2 frame and simplified (no coats of arms), a few hundred bytes each. A native `<select>` cannot show an image, so the menu is a custom dropdown with the semantics of a select-only combobox (WAI-ARIA): a button that keeps the focus and a listbox. ↓ ↑ Home End PageUp PageDown move, Enter or Space choose, Escape closes, typing letters jumps to a language; a tap works the same on a phone.
 
-- `langPicker(lang, { label, name?, className?, langs?, align? })` returns the menu's HTML for a template; `label` is its accessible name in the page's language;
-- `bindLangPickers(onChoose)` makes every menu of the page work, once, even after it is drawn again; the app decides what a choice does (its cookie, the account's language) in `onChoose(lang)`. After a redraw, the focus goes back to the menu of the same `name`;
+- `langPicker(choice, { label, name?, className?, langs?, align? })` returns the menu's HTML for a template; `label` is its accessible name in the page's language;
+- `bindLangPickers(onChoose)` makes every menu of the page work, once, even after it is drawn again; the app decides what a choice does (its cookie, the account's language) in `onChoose(choice)`. After a redraw, the focus goes back to the menu of the same `name`;
 - the styles come with `bindLangPickers` and have no specificity (`:where`), so the app's CSS wins; `--lp-bg`, `--lp-ink`, `--lp-line` and `--lp-active` colour the list, which otherwise follows the page's light or dark scheme;
 - `langFlag(lang)` and `flagSvg(flag)` give a flag alone.
 
-A language is spoken in several countries; `FLAG_OF` picks its flag: French shows Québec's flag, English Canada's, Spanish Spain's, Portuguese Brazil's (its locale is pt-BR), and each other language its country's. France, the United Kingdom and the United States are also drawn, ready to swap in.
+A language is spoken in several countries; `FLAG_OF` picks its flag: French shows Québec's flag, French of France France's, English Canada's, Spanish Spain's, Portuguese Brazil's (its locale is pt-BR), and each other language its country's. The United Kingdom and the United States are also drawn, ready to swap in. A language offered in several regions is a group in the list (Français, then Canada and France), not a nested menu, which works badly with a finger or a keyboard.
+
+### Regional choices
+
+French is offered as spoken in Canada (`fr`, the default) and in France (`fr-FR`): a regional choice (`VARIANTS`, `LangChoice`, all of them in menu order in `LANG_CHOICES`, named by `CHOICE_NAMES`) has the catalogs of its language (`langOf('fr-FR')` is `fr`) and its own locale for dates, numbers and money (24/12/2026, not 2026-12-24). The `lang` cookie holds the choice; `pageChoice(cookie, navigator.languages, accountLang)` reads it for a page (a browser set to fr-FR gets it too), and `t`, `formatDate`, `formatMoney`… accept it. Everything that needs only a language reads the base: `langFromCookie`, `pickLang`, `pageLang` give `fr` for `fr-FR`, and an account keeps the language, not the region (an app sends `langOf(choice)` to it), so the region follows the person across the apps of the domain through the cookie, but not to another device.
 
 A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, params?)`; each app returns it as JSON with `refusal.text(lang)`. Guest-list labels (`audienceText(audience, families, lang)`) and the default dish categories of a new group (`defaultCategories(lang)`, used by `createGroup(db, account, body, lang)` and `newGroupStmts({ …, lang })`) follow the language too.
 
