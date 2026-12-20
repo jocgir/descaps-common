@@ -51,8 +51,8 @@ export interface AccountPageOptions {
   title?: boolean;
   /** How to call the API (the app's own helper: its headers, its errors). Default: fetch, JSON, { error } on failure. */
   request?: <T>(method: 'GET' | 'POST', url: string, body?: unknown) => Promise<T>;
-  /** A short message after an action (the app's toast). Default: a status line in the page. */
-  notify?: (text: string) => void;
+  /** A short message after an action (the app's toast); `error` for a refusal with no error line of its own. Default: a status line in the page. */
+  notify?: (text: string, error?: boolean) => void;
   /** Called after every change, with the new view (e.g. to read the session again: primary address, image). */
   onChange?: (view: AccountPageView) => void;
   /** Called once signed out of every device (e.g. back to the home page). */
@@ -89,8 +89,8 @@ export async function mountAccountPage(el: HTMLElement, o: AccountPageOptions): 
   const appName = (): string => descapsApps(langOf(o.lang)).find(a => a.id === view?.app)?.name ?? '';
   let unbind: (() => void)[] = [];
 
-  const status = (text: string): void => {
-    if (o.notify) { o.notify(text); return; }
+  const status = (text: string, error = false): void => {
+    if (o.notify) { o.notify(text, error); return; }
     const s = el.querySelector('.ap-status');
     if (s) s.textContent = text;
   };
@@ -199,14 +199,20 @@ export async function mountAccountPage(el: HTMLElement, o: AccountPageOptions): 
 
   /** Runs an action: its button waits, a refusal shows in the nearest error line (or the given one). */
   async function act(from: Element, run: () => Promise<void>, errorLine?: Element | null): Promise<void> {
-    const err = errorLine ?? from.closest('li, form, section')?.querySelector<HTMLElement>('.ap-error');
+    // The nearest error line: the first of the action's row, form or section that holds one (a form inside a row has none).
+    let err: HTMLElement | null = null;
+    for (let at: Element | null = from; !errorLine && at && !err; at = at.parentElement?.closest('li, form, section') ?? null) {
+      at = at.closest('li, form, section');
+      err = at?.querySelector<HTMLElement>('.ap-error') ?? null;
+    }
+    if (errorLine) err = errorLine as HTMLElement;
     const button = from instanceof HTMLButtonElement ? from : from.querySelector<HTMLButtonElement>('button[type=submit]');
     if (button) button.disabled = true;
     if (err) err.textContent = '';
     try { await run(); } catch (e) {
       const line = errorLine ?? (from.isConnected ? err : el.querySelector('.ap-error'));
       if (line) line.textContent = (e as Error).message;
-      else status((e as Error).message);
+      else status((e as Error).message, true);
     } finally { if (button?.isConnected) button.disabled = false; }
   }
   const post = (p: string, body: unknown = {}): Promise<AccountPageView> => request<AccountPageView>('POST', url(p), body);

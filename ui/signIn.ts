@@ -39,7 +39,7 @@ export interface SignInOptions {
   /** How to call the API (the app's own helper: it must throw an Error with the message to show). Default: fetch. */
   request?: SignInRequest;
   /** A short message (the app's toast). Default: a status line in the form. */
-  notify?: (text: string) => void;
+  notify?: (text: string, error?: boolean) => void;
   /** Signed in (the session cookie is set): the app reads its session again, and goes back where the person was. */
   onSignedIn: (r: SignedIn & { email: string }) => void | Promise<void>;
   /** Where to go once signed in, after onSignedIn (e.g. the page that asked to sign in, or another app). */
