@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name} ne peut pas être responsable : il faut un membre actif qui se connecte",
   "partner.self": "Une personne ne peut pas être son propre conjoint",
   "partner.inactive": "Le conjoint doit être un membre actif",
-  "family.nameRequired": "Chaque famille doit avoir un nom",
+  "family.nameRequired": "Chaque sous-groupe doit avoir un nom",
   "audience.people": "{n, plural, one {# personne} other {# personnes}}",
   "audience.wholeGroup": "Tout le groupe",
   "audience.somePeople": "Quelques personnes",

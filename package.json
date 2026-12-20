@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: accounts, sessions, groups, their members, couples and families.",
@@ -32,6 +32,10 @@
     "./ui/signin": {
       "types": "./dist/ui/signIn.d.ts",
       "default": "./dist/ui/signIn.js"
+    },
+    "./ui/group": {
+      "types": "./dist/ui/groupManage.d.ts",
+      "default": "./dist/ui/groupManage.js"
     },
     "./schema.sql": "./schema.sql"
   },

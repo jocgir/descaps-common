@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name} は責任者になれません：ログインするアクティブなメンバーが必要です",
   "partner.self": "自分自身をパートナーにはできません",
   "partner.inactive": "パートナーはアクティブなメンバーである必要があります",
-  "family.nameRequired": "各家族に名前が必要です",
+  "family.nameRequired": "各サブグループに名前が必要です",
   "audience.people": "{n, plural, other {# 人}}",
   "audience.wholeGroup": "グループ全員",
   "audience.somePeople": "一部の人",

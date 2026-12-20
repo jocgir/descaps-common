@@ -17,12 +17,13 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/freeze.ts`: guest lists of past meals, frozen before a change;
 - `groups/audience.ts`: who is invited to a meal (pure rules);
 - `groups/messages.ts` and `groups/locales/<lang>.json`: every user-facing text of the group rules;
+- `groups/manageApi.ts`: the « Manage the group » handler every app mounts;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), what a new password must be (`passwordRules.ts`) and the breached-password check (`pwned.ts`), images (`images.ts`), the « My account » handler (`api.ts`) and the sign-in handler (`signInApi.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
 - `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
 - `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
-- `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below), « My account », the same page in every app, with the password hint (`descaps-common/ui/account`, see [My account](#my-account-one-page-in-every-app)), and the sign-in form (`descaps-common/ui/signin`, see [Signing in](#signing-in-one-form-in-every-app)); their texts are in `ui/locales/`.
+- `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below), « My account », the same page in every app, with the password hint (`descaps-common/ui/account`, see [My account](#my-account-one-page-in-every-app)), the sign-in form (`descaps-common/ui/signin`, see [Signing in](#signing-in-one-form-in-every-app)) and « Manage the group » (`descaps-common/ui/group`, see [Manage the group](#manage-the-group-one-screen-in-every-app)); their texts are in `ui/locales/`.
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
 
@@ -95,6 +96,13 @@ The sign-in form is also the same in every app, in its own look: an address; the
 - **Page**: `mountSignIn(element, { api, routes?, lang, classes, note?, email?, resume?, request?, notify?, onSignedIn, returnTo? })`. An app that keeps its own routes gives them in `routes` (relative to `api`, or absolute). `note` is HTML the app has escaped (an invitation, another app waiting); `onSignedIn` reads the session again and goes back; `returnTo`, if given, is where the browser goes then.
 - **Steps** (`ui/signInFlow.ts`, tested alone): each visit starts at the address step, the last address prefilled and editable; a redraw (a change of language) keeps the step (`resume`, by default true while the page still shows the form); a code step older than a code (10 minutes) starts over; signing in forgets the address.
 
+### Manage the group: one screen in every app
+
+« Manage the group » is the same screen in Potluck, Pigeon and Popote, in each app's own look, for the group's managers: the group's name; its members (add, rename, email, manager, active, in memory, remove); couples; responsible parents; and sub-groups (« sous-groupes », the `families` table), with the rules above. Any active member may open it and sees the members and sub-groups without addresses; only managers change anything.
+
+- **Server**: the app mounts `manageApi(db, req, { app, groupId, path, body?, account?, imageBase?, memberStmts?, added?, changed?, keep?, view? })` under the same route in every app, `/api/groups/:gid/manage`, whatever its router; it returns `null` for a path that is not its own. Routes: `GET ''` (the view), `POST /name`, `POST /members`, `POST /members/:id`, `POST /members/:id/remove`, `POST /families`; every answer is the screen's view (`ManageView`: `readGroup` with each member's image in this app). Every change needs a manager (`403 group.adminOnly`); someone who is not an active member is refused (`403 group.notMember`). The hooks are what stays the app's own: `memberStmts` adds statements to a member's change (Potluck: dietary needs), `added` runs after an addition and adds to the answer (Potluck: the invitation email), `changed` runs after a change (Pigeon: the name kept in past exchanges), `keep` says a member has a past of the app's own and stays inactive when removed (Pigeon: an exchange), `view` adds the app's own to the view (`extra`, on the group or a member).
+- **Page**: `mountGroupManager(element, { api, lang, classes, request?, notify?, confirm?, onChange?, sections?, memberExtra?, bindMembers?, editorExtra?, addedText? })` (`descaps-common/ui/group`). `classes` are « My account »'s, plus `row`. The app adds its own **sections** after the shared ones (`{ id, html(view), bind(el, ctx) }`, managers only unless `everyone`), e.g. Potluck's dish categories and the group's Resend key; HTML in each member's row (`memberExtra`, bound by `bindMembers`, e.g. Potluck's personal link and invitation buttons); and fields in a member's editor (`editorExtra`: `html(member | null)` and `read(form)`, sent with the change). The texts are descaps-common's (`ui/locales/`, `manage.*`). The screen's logic (tags, what the editor allows, the change sent, the sub-groups' drafts) is `ui/groupManageLogic.ts`, tested alone.
+
 ### Images
 
 An account has **up to 6 images** of the person (`account_images`). The page makes each one a 256-pixel square in WebP, at the best quality under about 20 KB (`resizeImage`); a browser that cannot encode WebP sends JPEG. The server checks the type from the bytes and the size (48 KB at most).
@@ -120,7 +128,7 @@ Each app gives the email its own frame and name (`accountMail(purpose, { code, a
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.5.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.7.0" }
 ```
 
 ```ts
@@ -143,7 +151,11 @@ To release a change: merge it here, tag a new version (`git tag v1.1.0 && git pu
 npm test
 ```
 
-Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words.
+Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/group-manage.test.ts` covers « Manage the group »: its handler (the view, each change, the app's hooks, the routes that are not its own), its permissions (managers only; a member, a stranger, someone signed out are refused) and the screen's logic. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words.
+
+### Upgrading to 1.7.0
+
+No migration: « Manage the group » uses the tables as they are. Each app mounts `manageApi` under `/api/groups/:gid/manage` and the screen, and removes its own copy. The apps can be deployed in any order; until one is, it keeps its own screen, on the same data and rules.
 
 ### Upgrading to 1.5.0
 
