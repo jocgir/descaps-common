@@ -20,7 +20,7 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
 - `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
 - `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
-- `scripts/account-mail.ts` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ;
+- `scripts/account-mail.mjs` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
 - `ui/` : le menu des langues des pages, avec ses drapeaux (`descaps-common/ui`, plus bas).
 
@@ -77,7 +77,7 @@ Chaque fonction prend `accountsConfig(db, ACCOUNTS_SECRET, dev)` et lance un `Re
 Les codes d'inscription et de connexion, les confirmations d'adresse et les réinitialisations partent avec **une seule clé Resend pour tout descaps.ca**. Les courriels d'un groupe (invitations, annonces) utilisent toujours la clé de ce groupe (`groups.mail_key` de Potluck). La clé et son adresse d'envoi sont gardées **une seule fois, dans la base commune** (`descaps_settings`, ligne `accounts.mail`), chiffrées en AES-GCM avec le secret `ACCOUNTS_SECRET`, que chaque app détient (c'est un secret de chaque app, jamais dans la base). Pigeon et Popote n'ont pas le `CONFIG_KEY` de Potluck : ils ne peuvent pas lire les clés des groupes. Pour enregistrer ou changer la clé (rien n'est envoyé ailleurs, le SQL va à wrangler) :
 
 ```bash
-ACCOUNTS_SECRET=… RESEND_KEY=re_… MAIL_FROM='descaps <comptes@descaps.ca>' node node_modules/descaps-common/scripts/account-mail.ts > /tmp/mail.sql
+ACCOUNTS_SECRET=… RESEND_KEY=re_… MAIL_FROM='descaps <comptes@descaps.ca>' node node_modules/descaps-common/scripts/account-mail.mjs > /tmp/mail.sql
 npx wrangler d1 execute potluck --remote --file /tmp/mail.sql && rm /tmp/mail.sql
 ```
 
@@ -88,7 +88,7 @@ Chaque app donne au courriel son propre cadre et son nom (`accountMail(but, { co
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.1" }
 ```
 
 ```ts

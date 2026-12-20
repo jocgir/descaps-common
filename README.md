@@ -20,7 +20,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
 - `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
-- `scripts/account-mail.ts`: prints the SQL that saves the descaps-wide Resend key, encrypted;
+- `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
 - `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below).
 
@@ -77,7 +77,7 @@ Each function takes `accountsConfig(db, ACCOUNTS_SECRET, dev)` and throws a `Ref
 Sign-up and sign-in codes, address confirmations and password resets go out with **one Resend key for all of descaps.ca**. A group's own emails (invitations, announcements) still use that group's key (Potluck's `groups.mail_key`). The key and its sender address are saved **once, in the shared database** (`descaps_settings`, row `accounts.mail`), encrypted with AES-GCM under the `ACCOUNTS_SECRET` secret, which every app holds (it is a secret of each app, never in the database). Pigeon and Popote do not hold Potluck's `CONFIG_KEY`, so they cannot read the groups' keys. To save or change the key (nothing is sent anywhere, the SQL goes to wrangler):
 
 ```bash
-ACCOUNTS_SECRET=… RESEND_KEY=re_… MAIL_FROM='descaps <comptes@descaps.ca>' node node_modules/descaps-common/scripts/account-mail.ts > /tmp/mail.sql
+ACCOUNTS_SECRET=… RESEND_KEY=re_… MAIL_FROM='descaps <comptes@descaps.ca>' node node_modules/descaps-common/scripts/account-mail.mjs > /tmp/mail.sql
 npx wrangler d1 execute potluck --remote --file /tmp/mail.sql && rm /tmp/mail.sql
 ```
 
@@ -88,7 +88,7 @@ Each app gives the email its own frame and name (`accountMail(purpose, { code, a
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.4.1" }
 ```
 
 ```ts
