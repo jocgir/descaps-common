@@ -19,6 +19,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/messages.ts` and `groups/locales/<lang>.json`: every user-facing text of the group rules;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
+- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
 - `scripts/account-mail.ts`: prints the SQL that saves the descaps-wide Resend key, encrypted;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything.
 
@@ -50,6 +51,7 @@ One account for every app of descaps.ca, served by each app itself (its own page
 - **Invitations**: an organizer's personal link (`members.link_hash`) is a first-access invitation. `invitation(db, token)` shows what it invites to; once signed in (or signed up), `acceptInvitation` writes the person's own confirmed address on the member and uses the link up.
 - **Creating a group** needs a signed-in account with a confirmed address (`createGroup`, `needConfirmedEmail`).
 - **Sessions**: the `pl_session` cookie (HttpOnly, Secure, SameSite=Lax, for the whole domain on descaps.ca), 180 days after the last visit, extended once a day. The database keeps its SHA-256 only. `sessionAccount`, `openSession`, `closeSession`, `sessionCookies`.
+- **Signing out**: `signOut(db, req, domain)` is the handler every app serves (POST). It deletes this browser's session rows and removes the cookie for the whole domain and for the host, so the person is signed out of every app and can sign in with another account.
 - **Limits**: 30 seconds between two codes for an address, 6 codes an hour per address, 15 per IP address, 5 tries per code, 10 minutes per code; 10 wrong passwords per address and 30 per IP address in 15 minutes. Codes are stored as an HMAC under `ACCOUNTS_SECRET`, passwords as PBKDF2-SHA256 (a salt per account, the iteration count stored with it: 100,000, Cloudflare Workers' maximum).
 
 Each function takes `accountsConfig(db, ACCOUNTS_SECRET, dev)` and throws a `Refusal` whose text the app shows in the person's language.
@@ -70,7 +72,7 @@ Each app gives the email its own frame and name (`accountMail(purpose, { code, a
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.1" }
 ```
 
 ```ts

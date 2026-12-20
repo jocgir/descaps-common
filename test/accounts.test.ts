@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { memoryD1, sql, rows } from './d1.ts';
 import {
   accountsConfig, startSignIn, finishSignIn, passwordSignIn, startReset, finishReset, setPassword, accountEmails,
-  startAddEmail, finishAddEmail, removeEmail, makePrimary, needConfirmedEmail, sessionAccount, openSession, closeSession,
+  startAddEmail, finishAddEmail, removeEmail, makePrimary, needConfirmedEmail, sessionAccount, openSession, closeSession, signOut,
   sessionCookies, sha256, hashPassword, checkPassword, PBKDF2_ITERATIONS, accountGroupIds, needsEmail, invitation,
   acceptInvitation, inviteHash, sendAccountMail, saveAccountMailerStmt, accountMailer, accountMail, encryptText, decryptText,
   type AccountsConfig
@@ -170,6 +170,36 @@ test('sessions: the cookie, expiry, refresh once a day, signing out, cookies for
   assert.equal(await sessionAccount(db, req(c2)), null);
   assert.deepEqual(sessionCookies(req('', 'https://pie.descaps.ca/'), 'tok', 'descaps.ca').map(c => /Domain=([^;]+)|Max-Age=0/.exec(c)?.[0] ?? ''), ['Domain=descaps.ca', 'Max-Age=0']);
   assert.equal(sessionCookies(req('', 'http://localhost:8790/'), 'tok', 'descaps.ca').length, 1);
+});
+
+test('signing out: the session row goes, the cookie is removed for the whole domain and this host', async () => {
+  const db = memoryD1(), cfg = cfgOf(db);
+  const { accountId } = await signUp(cfg, 'out@x.test');
+  const mine = await signedIn(cfg, accountId), other = await signedIn(cfg, accountId);
+  const res = await signOut(db, req(mine, 'https://pigeon.descaps.ca/api/account/signout'), 'descaps.ca');
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  const set = res.headers.getSetCookie();
+  assert.equal(set.length, 2);
+  assert.ok(set.every(c => c.startsWith('pl_session=;') && /Max-Age=0/.test(c) && /HttpOnly/.test(c)));
+  assert.ok(set.some(c => /Domain=descaps\.ca/.test(c)), 'signed out of every app of descaps.ca');
+  assert.ok(set.some(c => !/Domain=/.test(c)), 'and of a host-only cookie');
+  assert.equal(await sessionAccount(db, req(mine)), null, 'the session row is gone: the cookie is worth nothing');
+  assert.ok(await sessionAccount(db, req(other)), 'another device stays signed in');
+  // Both cookies a browser may send (host and domain) are forgotten.
+  const c1 = await signedIn(cfg, accountId), c2 = await signedIn(cfg, accountId);
+  await signOut(db, req(`${c1}; ${c2}`), 'descaps.ca');
+  assert.equal(await sessionAccount(db, req(c1)), null);
+  assert.equal(await sessionAccount(db, req(c2)), null);
+  // Nobody signed in, off the shared domain, or without the shared database: still ok, the host cookie removed.
+  const local = await signOut(db, req('', 'http://localhost:8790/api/auth/logout'), 'descaps.ca');
+  assert.deepEqual([local.status, local.headers.getSetCookie().length], [200, 1]);
+  assert.doesNotMatch(local.headers.getSetCookie()[0], /Domain=/);
+  assert.equal((await signOut(null, req(c1), 'descaps.ca')).status, 200);
+  // Signed out, the same browser can sign in with another account.
+  const { accountId: b } = await signUp(cfg, 'second@x.test');
+  const s = await openSession(db, req(), b); await s.stmt.run();
+  assert.equal((await sessionAccount(db, req(`pl_session=${s.token}`)))!.email, 'second@x.test');
 });
 
 test('addresses: each one counts once confirmed; one account per address; the primary one stays', async () => {

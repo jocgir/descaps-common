@@ -19,6 +19,7 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/messages.ts` et `groups/locales/<langue>.json` : tous les textes des règles des groupes montrés aux personnes ;
 - `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
 - `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
+- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
 - `scripts/account-mail.ts` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout.
 
@@ -50,6 +51,7 @@ Un seul compte pour toutes les apps de descaps.ca, servi par chaque app elle-mê
 - **Les invitations** : le lien personnel d'un organisateur (`members.link_hash`) est une invitation pour le premier accès. `invitation(db, jeton)` montre à quoi il invite ; une fois connectée (ou inscrite), `acceptInvitation` inscrit sur le membre l'adresse confirmée de la personne elle-même et use le lien.
 - **Créer un groupe** demande un compte connecté avec une adresse confirmée (`createGroup`, `needConfirmedEmail`).
 - **Les sessions** : le témoin `pl_session` (HttpOnly, Secure, SameSite=Lax, pour tout le domaine sur descaps.ca), 180 jours après la dernière visite, prolongé une fois par jour. La base n'en garde que le SHA-256. `sessionAccount`, `openSession`, `closeSession`, `sessionCookies`.
+- **La déconnexion** : `signOut(db, req, domain)` est le gestionnaire que chaque app sert (POST). Il efface les sessions de ce navigateur et retire le témoin pour tout le domaine et pour l'hôte, si bien que la personne est déconnectée de toutes les apps et peut se connecter avec un autre compte.
 - **Les limites** : 30 secondes entre deux codes pour une adresse, 6 codes par heure par adresse, 15 par adresse IP, 5 essais par code, 10 minutes par code ; 10 mauvais mots de passe par adresse et 30 par adresse IP en 15 minutes. Les codes sont gardés en HMAC sous `ACCOUNTS_SECRET`, les mots de passe en PBKDF2-SHA256 (un sel par compte, le nombre d'itérations gardé avec : 100 000, le maximum de Cloudflare Workers).
 
 Chaque fonction prend `accountsConfig(db, ACCOUNTS_SECRET, dev)` et lance un `Refusal` dont l'app montre le texte dans la langue de la personne.
@@ -70,7 +72,7 @@ Chaque app donne au courriel son propre cadre et son nom (`accountMail(but, { co
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.1" }
 ```
 
 ```ts

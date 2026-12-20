@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: accounts, sessions, groups, their members, couples and families.",
@@ -17,6 +17,10 @@
       "types": "./dist/i18n/check.d.ts",
       "default": "./dist/i18n/check.js"
     },
+    "./apps": {
+      "types": "./dist/apps/index.d.ts",
+      "default": "./dist/apps/index.js"
+    },
     "./schema.sql": "./schema.sql"
   },
   "files": [
@@ -24,6 +28,7 @@
     "index.ts",
     "groups",
     "accounts",
+    "apps",
     "scripts",
     "i18n",
     "schema.sql",

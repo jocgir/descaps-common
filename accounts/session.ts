@@ -91,3 +91,16 @@ export function sessionCookies(req: Request, t: string, domain?: string | null):
   const d = cookieDomain(req, domain);
   return d ? [sessionCookie(t, SESSION_DAYS * 86400, d), sessionCookie('', 0)] : [sessionCookie(t)];
 }
+
+/**
+ * The sign-out handler every app serves (POST): it forgets this browser's sessions (their rows) and removes the cookie,
+ * for the whole shared domain and for this host, so the person is signed out of every app of descaps.ca and can sign
+ * in with another account. It answers { ok: true } even when nobody was signed in. db may be missing (an app without
+ * the shared database): the cookie is still removed.
+ */
+export async function signOut(db: D1Database | null | undefined, req: Request, domain?: string | null): Promise<Response> {
+  if (db) await closeSession(db, req);
+  const res = new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  for (const c of sessionCookies(req, '', domain)) res.headers.append('set-cookie', c);
+  return res;
+}
