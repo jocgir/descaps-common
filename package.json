@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: accounts, sessions, groups, their members, couples and families.",
@@ -37,6 +37,12 @@
       "types": "./dist/ui/groupManage.d.ts",
       "default": "./dist/ui/groupManage.js"
     },
+    "./ui/pwa": {
+      "types": "./dist/ui/pwa.d.ts",
+      "default": "./dist/ui/pwa.js"
+    },
+    "./pwa/build": "./pwa/build.mjs",
+    "./pwa/testing": "./pwa/testing.mjs",
     "./schema.sql": "./schema.sql"
   },
   "files": [
@@ -48,6 +54,7 @@
     "scripts",
     "i18n",
     "ui",
+    "pwa",
     "schema.sql",
     "tsconfig.json",
     "tsconfig.build.json",
@@ -57,7 +64,7 @@
   ],
   "scripts": {
     "prepare": "tsc -p tsconfig.build.json && tsc -p tsconfig.ui.build.json",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts test/ui/*.test.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts test/ui/*.test.ts test/*.test.mjs",
     "typecheck": "tsc -p . && tsc -p tsconfig.ui.json"
   },
   "devDependencies": {

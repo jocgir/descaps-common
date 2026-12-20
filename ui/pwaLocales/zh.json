@@ -1,0 +1,9 @@
+{
+  "update": "新版本已就绪。",
+  "reload": "重新加载",
+  "later": "稍后",
+  "offline": "你已离线：显示的内容可能不是最新的。",
+  "offlinePage.title": "你已离线",
+  "offlinePage.text": "{app} 首次打开需要联网。请检查网络连接，然后重试。",
+  "offlinePage.retry": "重试"
+}

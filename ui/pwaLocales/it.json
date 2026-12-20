@@ -1,0 +1,9 @@
+{
+  "update": "Una nuova versione è pronta.",
+  "reload": "Ricarica",
+  "later": "Più tardi",
+  "offline": "Sei offline: ciò che vedi potrebbe non essere aggiornato.",
+  "offlinePage.title": "Sei offline",
+  "offlinePage.text": "{app} ha bisogno di Internet per aprirsi la prima volta. Controlla la connessione e riprova.",
+  "offlinePage.retry": "Riprova"
+}
