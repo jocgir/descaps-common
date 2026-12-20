@@ -5,19 +5,20 @@ import { descapsApps, descapsApp, APP_IDS, APP_MESSAGES } from '../apps/index.ts
 import { checkCatalogs } from '../i18n/check.ts';
 import { LANGS } from '../i18n/index.ts';
 
-test('the list: Potluck, Pigeon, Popote and Pep, without the current app', () => {
-  assert.deepEqual(descapsApps('en').map(a => a.id), ['potluck', 'pigeon', 'popote', 'pep']);
-  assert.deepEqual(descapsApps('fr', 'pigeon').map(a => a.id), ['potluck', 'popote', 'pep']);
-  assert.deepEqual(descapsApps('fr', null).length, 4);
+test('the list: Potluck, Pigeon, Popote, Pep and Ensemble, without the current app', () => {
+  assert.deepEqual(descapsApps('en').map(a => a.id), ['potluck', 'pigeon', 'popote', 'pep', 'ensemble']);
+  assert.deepEqual(descapsApps('fr', 'pigeon').map(a => a.id), ['potluck', 'popote', 'pep', 'ensemble']);
+  assert.deepEqual(descapsApps('fr', null).length, 5);
 });
 
-test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon and Pep keep theirs', () => {
+test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon, Pep and Ensemble keep theirs', () => {
   assert.deepEqual([descapsApp('popote', 'fr').name, descapsApp('popote', 'fr').url], ['Popote', 'https://popote.descaps.ca/']);
   for (const lang of LANGS.filter(l => l !== 'fr')) assert.deepEqual([descapsApp('popote', lang).name, descapsApp('popote', lang).url], ['Pie', 'https://pie.descaps.ca/']);
   for (const lang of LANGS) {
     assert.deepEqual([descapsApp('potluck', lang).name, descapsApp('potluck', lang).url], ['Potluck', 'https://potluck.descaps.ca/']);
     assert.deepEqual([descapsApp('pigeon', lang).name, descapsApp('pigeon', lang).url], ['Pigeon', 'https://pigeon.descaps.ca/']);
     assert.deepEqual([descapsApp('pep', lang).name, descapsApp('pep', lang).url], ['Pep', 'https://pep.descaps.ca/']);
+    assert.deepEqual([descapsApp('ensemble', lang).name, descapsApp('ensemble', lang).url], ['Ensemble', 'https://ensemble.descaps.ca/']);
   }
 });
 

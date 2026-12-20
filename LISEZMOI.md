@@ -20,7 +20,7 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/manageApi.ts` : le gestionnaire de « Gérer le groupe » que chaque app monte ;
 - `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
 - `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), ce que doit être un nouveau mot de passe (`passwordRules.ts`) et la vérification des mots de passe divulgués (`pwned.ts`), les images (`images.ts`), le gestionnaire de « Mon compte » (`api.ts`) et celui de la connexion (`signInApi.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
-- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote, Pep), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
+- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote, Pep, Ensemble), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
 - `scripts/account-mail.mjs` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ; `scripts/avatars-to-accounts.sql` : copie une fois les photos d'avatar de Potluck dans les images des comptes ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
 - `pwa/` et `ui/pwa.ts` : ce qui rend les apps installables (manifestes, service worker, la barre « nouvelle version »), et `scripts/pwa-icons.mjs` pour leurs icônes ; voir [Apps installables](#apps-installables) ;
@@ -152,7 +152,7 @@ et la page appelle `startPwa` dès que sa langue est connue. Sur iPhone et iPad,
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.8.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.9.0" }
 ```
 
 ```ts
@@ -177,6 +177,9 @@ npm test
 
 Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et les migrations 0002 et 0003 sur une base 1.2.0. `test/account-center.test.ts` couvre les règles des mots de passe, la vérification des mots de passe divulgués (le service simulé : seul le préfixe envoyé, l'en-tête de remplissage, une panne ou un délai dépassé laissent passer le mot de passe), le poivre et la mise à jour des anciens hachages, les images (types, taille, 6 au plus, celle par défaut, le choix de chaque app, les images des membres, l'adresse en cache), « Me déconnecter de tous mes appareils », le gestionnaire de « Mon compte » et le script de copie des avatars. `test/sign-in.test.ts` mène les étapes de la connexion contre `signInApi` : un nouveau compte par code avec son mot de passe, l'étape du mot de passe, « Mot de passe oublié », « Renvoyer », « Utiliser une autre adresse », ce que gardent une nouvelle visite et un redessin, les routes propres aux apps. `test/group-manage.test.ts` couvre « Gérer le groupe » : son gestionnaire (la vue, chaque changement, les crochets de l'app, les routes qui ne sont pas les siennes), ses permissions (gestionnaires seulement ; un membre, une personne étrangère au groupe, une personne déconnectée sont refusés) et la logique de l'écran. `test/ui/accountPage.test.ts` vérifie les catalogues de la page et les mots de l'indice de mot de passe. `test/pwa.test.mjs` couvre les apps installables : les manifestes, `buildPwa` sur un `dist/` inventé (la coquille tirée d'`index.html`, la version qui change avec n'importe quel fichier, les balises ou icônes manquantes refusées), la page hors ligne, et le service worker lancé contre un faux réseau : la coquille gardée sans témoins, aucune requête `/api` (GET ou non, navigation ou non, avec un témoin de session) jamais gardée ni servie, aucune réponse privée, `no-store`, `Vary: Cookie` ou en erreur gardée, les pages qui s'ouvrent hors ligne à partir de la coquille, une nouvelle version qui attend, reprend les fichiers inchangés, puis retire l'ancienne cache. `test/ui/pwa.test.ts` vérifie les catalogues de la barre.
 
+### Passer à 1.9.0
+
+Rien à migrer. Ensemble (ensemble.descaps.ca, le jeu de mots) rejoint les apps qui partagent la connexion : `descapsApps` la liste, et son identifiant `ensemble` sert à « Mon compte » (l'image utilisée dans l'app). Une app qui passe à 1.9.0 la montre dans son menu.
 ### Passer à 1.8.0
 
 Rien à migrer. Pour rendre une app installable, suivez [Apps installables](#apps-installables) : `scripts/pwa.mjs`, les icônes, les balises dans `index.html`, `buildPwa` dans le build et `startPwa` dans la page. Les apps qui s'en passent ne changent pas.
