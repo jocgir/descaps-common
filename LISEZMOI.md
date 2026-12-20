@@ -23,6 +23,7 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote, Pep), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
 - `scripts/account-mail.mjs` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ; `scripts/avatars-to-accounts.sql` : copie une fois les photos d'avatar de Potluck dans les images des comptes ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
+- `pwa/` et `ui/pwa.ts` : ce qui rend les apps installables (manifestes, service worker, la barre « nouvelle version »), et `scripts/pwa-icons.mjs` pour leurs icônes ; voir [Apps installables](#apps-installables) ;
 - `ui/` : le menu des langues des pages, avec ses drapeaux (`descaps-common/ui`, plus bas), « Mon compte », la même page dans chaque app, avec l'indice de mot de passe (`descaps-common/ui/account`, voir [Mon compte](#mon-compte--une-seule-page-dans-chaque-app)), le formulaire de connexion (`descaps-common/ui/signin`, voir [Se connecter](#se-connecter--un-seul-formulaire-dans-chaque-app)) et « Gérer le groupe » (`descaps-common/ui/group`, voir [Gérer le groupe](#gérer-le-groupe--un-seul-écran-dans-chaque-app)) ; leurs textes sont dans `ui/locales/`.
 
 Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en français.
@@ -123,12 +124,35 @@ npx wrangler d1 execute potluck --remote --file /tmp/mail.sql && rm /tmp/mail.sq
 
 Chaque app donne au courriel son propre cadre et son nom (`accountMail(but, { code, app, host }, langue)` donne le texte, `sendAccountMail` l'envoie). La limite par jour (90) est le compteur `day:app` que Potluck utilise déjà pour sa clé. En local (`dev`), sans clé enregistrée ou avec la clé `simulated`, les courriels sont seulement écrits dans le journal.
 
+## Apps installables
+
+Les apps s'installent sur un téléphone, une tablette ou un ordinateur (« Sur l'écran d'accueil ») : plein écran, leur propre icône, un démarrage instantané et une page qui s'ouvre encore hors ligne. Ce qu'elles partagent est ici :
+
+- `pwa/build.mjs` (`descaps-common/pwa/build`, du JavaScript simple lancé par le build de l'app) : `buildPwa(dist, app)` écrit dans un `dist/` déjà construit un manifeste d'app web par langue (`manifest.<lang>.webmanifest`, et `manifest.webmanifest` en anglais) avec `display: standalone`, `start_url` et `scope` `/`, les couleurs et les icônes de l'app ; la page hors ligne (`offline.html`, servie à `/offline`, dans la langue du navigateur) ; le service worker (`sw.js`) ; et leurs en-têtes, ajoutés à `_headers`. `app` est `{ id, themeColor, backgroundColor, texts }` ; `textsFromCatalogs(dir, { name, description })` lit le nom et la description dans les catalogues de l'app (une clé, ou le texte lui-même). Le build échoue quand `index.html` n'a pas le lien du manifeste, l'`apple-touch-icon` ou les balises meta d'iOS, ou quand une icône manque.
+- `pwa/sw.js`, le service worker : à l'installation, il garde la coquille de l'app (`/`, chaque fichier que charge `index.html`, les morceaux, les icônes, la page hors ligne), demandée sans témoins ; une page de l'app s'ouvre aussitôt à partir d'elle ; les polices Google sont gardées aussi. Il ne garde ni ne sert jamais rien sous `/api`, une requête autre que GET, ou une réponse marquée `private` ou `no-store`, qui varie selon `Cookie`, qui pose un témoin ou qui est redirigée. Sa version est un hachage de tout ce qu'il garde : un déploiement qui en change quoi que ce soit est un nouveau worker, qui s'installe en arrière-plan (en reprenant les fichiers nommés par leur contenu) et attend.
+- `ui/pwa.ts` (`descaps-common/ui/pwa`) : `startPwa({ lang, name, classes })` inscrit le worker, affiche une barre discrète « Une nouvelle version est prête · Recharger · Plus tard » quand il en attend un (jamais un changement en douce : Recharger le laisse prendre la main, puis recharge la page), un avis discret hors ligne, et garde le lien du manifeste et le titre de l'écran d'accueil d'iOS dans la langue de la page (`setLang(lang, name)`). Ses textes sont `ui/pwaLocales/<lang>.json`, tous inclus (ils doivent s'afficher hors ligne) ; ses styles sont des règles `:where()` colorées par `--pwa-bg` et `--pwa-fg`.
+- `scripts/pwa-icons.mjs` : dessine les icônes d'une app à partir de son logo (un dessin de 64×64 sur une couleur) dans `public/icons/` : `icon.svg`, `icon-192.png`, `icon-512.png`, `maskable-512.png` (le dessin dans le cercle sûr) et `apple-touch-icon.png` (180 px, opaque). Il a besoin de Chrome (`CHROME` s'il n'est pas à l'endroit habituel) ; les icônes sont versionnées, donc un build n'en a pas besoin.
+- `pwa/testing.mjs` (`descaps-common/pwa/testing`) : `loadServiceWorker(source, { origin, fetch })` lance un `sw.js` construit dans Node contre un faux réseau et une fausse cache, pour les tests des apps (« aucune réponse de `/api` n'est jamais gardée »).
+
+Dans une app : `scripts/pwa.mjs` exporte `icon` et `app` ; `scripts/build.mjs` appelle `buildPwa(out, app)` après le hachage de `app.js` et `style.css` ; `index.html` a, après son `theme-color` :
+
+```html
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pigeon">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+```
+
+et la page appelle `startPwa` dès que sa langue est connue. Sur iPhone et iPad, une app installée a ses propres témoins, à part de ceux de Safari : la personne s'y connecte une fois (le code par courriel : iOS l'offre au-dessus du clavier, et le formulaire reste à l'étape du code pendant qu'elle passe à Mail et revient).
+
 ## Dans une app
 
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.7.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.8.0" }
 ```
 
 ```ts
@@ -151,8 +175,11 @@ Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (
 npm test
 ```
 
-Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et les migrations 0002 et 0003 sur une base 1.2.0. `test/account-center.test.ts` couvre les règles des mots de passe, la vérification des mots de passe divulgués (le service simulé : seul le préfixe envoyé, l'en-tête de remplissage, une panne ou un délai dépassé laissent passer le mot de passe), le poivre et la mise à jour des anciens hachages, les images (types, taille, 6 au plus, celle par défaut, le choix de chaque app, les images des membres, l'adresse en cache), « Me déconnecter de tous mes appareils », le gestionnaire de « Mon compte » et le script de copie des avatars. `test/sign-in.test.ts` mène les étapes de la connexion contre `signInApi` : un nouveau compte par code avec son mot de passe, l'étape du mot de passe, « Mot de passe oublié », « Renvoyer », « Utiliser une autre adresse », ce que gardent une nouvelle visite et un redessin, les routes propres aux apps. `test/group-manage.test.ts` couvre « Gérer le groupe » : son gestionnaire (la vue, chaque changement, les crochets de l'app, les routes qui ne sont pas les siennes), ses permissions (gestionnaires seulement ; un membre, une personne étrangère au groupe, une personne déconnectée sont refusés) et la logique de l'écran. `test/ui/accountPage.test.ts` vérifie les catalogues de la page et les mots de l'indice de mot de passe.
+Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et les migrations 0002 et 0003 sur une base 1.2.0. `test/account-center.test.ts` couvre les règles des mots de passe, la vérification des mots de passe divulgués (le service simulé : seul le préfixe envoyé, l'en-tête de remplissage, une panne ou un délai dépassé laissent passer le mot de passe), le poivre et la mise à jour des anciens hachages, les images (types, taille, 6 au plus, celle par défaut, le choix de chaque app, les images des membres, l'adresse en cache), « Me déconnecter de tous mes appareils », le gestionnaire de « Mon compte » et le script de copie des avatars. `test/sign-in.test.ts` mène les étapes de la connexion contre `signInApi` : un nouveau compte par code avec son mot de passe, l'étape du mot de passe, « Mot de passe oublié », « Renvoyer », « Utiliser une autre adresse », ce que gardent une nouvelle visite et un redessin, les routes propres aux apps. `test/group-manage.test.ts` couvre « Gérer le groupe » : son gestionnaire (la vue, chaque changement, les crochets de l'app, les routes qui ne sont pas les siennes), ses permissions (gestionnaires seulement ; un membre, une personne étrangère au groupe, une personne déconnectée sont refusés) et la logique de l'écran. `test/ui/accountPage.test.ts` vérifie les catalogues de la page et les mots de l'indice de mot de passe. `test/pwa.test.mjs` couvre les apps installables : les manifestes, `buildPwa` sur un `dist/` inventé (la coquille tirée d'`index.html`, la version qui change avec n'importe quel fichier, les balises ou icônes manquantes refusées), la page hors ligne, et le service worker lancé contre un faux réseau : la coquille gardée sans témoins, aucune requête `/api` (GET ou non, navigation ou non, avec un témoin de session) jamais gardée ni servie, aucune réponse privée, `no-store`, `Vary: Cookie` ou en erreur gardée, les pages qui s'ouvrent hors ligne à partir de la coquille, une nouvelle version qui attend, reprend les fichiers inchangés, puis retire l'ancienne cache. `test/ui/pwa.test.ts` vérifie les catalogues de la barre.
 
+### Passer à 1.8.0
+
+Rien à migrer. Pour rendre une app installable, suivez [Apps installables](#apps-installables) : `scripts/pwa.mjs`, les icônes, les balises dans `index.html`, `buildPwa` dans le build et `startPwa` dans la page. Les apps qui s'en passent ne changent pas.
 ### Passer à 1.7.0
 
 Aucune migration : « Gérer le groupe » utilise les tables telles quelles. Chaque app monte `manageApi` sous `/api/groups/:gid/manage` et l'écran, et retire sa propre copie. Les apps peuvent être déployées dans n'importe quel ordre ; tant qu'une ne l'est pas, elle garde son propre écran, sur les mêmes données et règles.

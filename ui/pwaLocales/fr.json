@@ -1,0 +1,9 @@
+{
+  "update": "Une nouvelle version est prête.",
+  "reload": "Recharger",
+  "later": "Plus tard",
+  "offline": "Vous êtes hors ligne : ce que vous voyez n'est peut-être pas à jour.",
+  "offlinePage.title": "Vous êtes hors ligne",
+  "offlinePage.text": "{app} a besoin d'Internet pour s'ouvrir la première fois. Vérifiez votre connexion, puis réessayez.",
+  "offlinePage.retry": "Réessayer"
+}

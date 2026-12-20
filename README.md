@@ -23,6 +23,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
 - `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
+- `pwa/` and `ui/pwa.ts`: what makes the apps installable (manifests, service worker, the « new version » bar), and `scripts/pwa-icons.mjs` for their icons; see [Installable apps](#installable-apps);
 - `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below), « My account », the same page in every app, with the password hint (`descaps-common/ui/account`, see [My account](#my-account-one-page-in-every-app)), the sign-in form (`descaps-common/ui/signin`, see [Signing in](#signing-in-one-form-in-every-app)) and « Manage the group » (`descaps-common/ui/group`, see [Manage the group](#manage-the-group-one-screen-in-every-app)); their texts are in `ui/locales/`.
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
@@ -123,12 +124,35 @@ npx wrangler d1 execute potluck --remote --file /tmp/mail.sql && rm /tmp/mail.sq
 
 Each app gives the email its own frame and name (`accountMail(purpose, { code, app, host }, lang)` gives the text, `sendAccountMail` sends it). The daily cap (90) is the `day:app` counter Potluck already uses for its key. Locally (`dev`), without a saved key or with the key `simulated`, emails are only logged.
 
+## Installable apps
+
+The apps install on a phone, a tablet or a computer (« Add to Home Screen »): full screen, their own icon, an instant start and a page that still opens offline. What they share is here:
+
+- `pwa/build.mjs` (`descaps-common/pwa/build`, plain JavaScript run by the app's build): `buildPwa(dist, app)` writes into a built `dist/` one web app manifest per language (`manifest.<lang>.webmanifest`, and `manifest.webmanifest` in English) with `display: standalone`, `start_url` and `scope` `/`, the app's colours and icons; the offline page (`offline.html`, served at `/offline`, in the browser's language); the service worker (`sw.js`); and their headers, appended to `_headers`. `app` is `{ id, themeColor, backgroundColor, texts }`; `textsFromCatalogs(dir, { name, description })` reads the name and description from the app's catalogs (a key, or the text itself). The build fails when `index.html` lacks the manifest link, the `apple-touch-icon` or the iOS meta tags, or when an icon is missing.
+- `pwa/sw.js`, the service worker: at install it keeps the app shell (`/`, every file `index.html` loads, the chunks, the icons, the offline page), fetched without cookies; a page of the app opens from it at once; Google Fonts are kept too. It never caches nor answers anything under `/api`, a request other than GET, or a response marked `private` or `no-store`, varying on `Cookie`, setting a cookie or redirected. Its version is a hash of everything it keeps: a deploy that changes any of it is a new worker, which installs in the background (reusing the files named by their content) and waits.
+- `ui/pwa.ts` (`descaps-common/ui/pwa`): `startPwa({ lang, name, classes })` registers the worker, shows a discreet bar « A new version is ready · Reload · Later » when one waits (never a silent swap: Reload lets it take over, then reloads the page), a quiet notice while offline, and keeps the manifest link and the iOS home-screen title in the page's language (`setLang(lang, name)`). Its texts are `ui/pwaLocales/<lang>.json`, all bundled (they must show offline); its styles are `:where()` rules coloured by `--pwa-bg` and `--pwa-fg`.
+- `scripts/pwa-icons.mjs`: draws an app's icons from its logo (a 64×64 drawing on a colour) into `public/icons/`: `icon.svg`, `icon-192.png`, `icon-512.png`, `maskable-512.png` (the drawing inside the safe circle) and `apple-touch-icon.png` (180 px, opaque). It needs Chrome (`CHROME` if not in the usual place); the icons are committed, so a build does not.
+- `pwa/testing.mjs` (`descaps-common/pwa/testing`): `loadServiceWorker(source, { origin, fetch })` runs a built `sw.js` in Node against a fake network and cache, for the apps' tests (« no `/api` response is ever cached »).
+
+In an app: `scripts/pwa.mjs` exports `icon` and `app`; `scripts/build.mjs` calls `buildPwa(out, app)` after hashing `app.js` and `style.css`; `index.html` has, after its `theme-color`:
+
+```html
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pigeon">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+```
+
+and the page calls `startPwa` once its language is known. On iPhone and iPad an installed app has its own cookies, apart from Safari's: the person signs in once in it (the emailed code: iOS offers it above the keyboard, and the form stays on the code step while they switch to Mail and back).
+
 ## In an app
 
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.7.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.8.0" }
 ```
 
 ```ts
@@ -151,8 +175,11 @@ To release a change: merge it here, tag a new version (`git tag v1.1.0 && git pu
 npm test
 ```
 
-Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/group-manage.test.ts` covers « Manage the group »: its handler (the view, each change, the app's hooks, the routes that are not its own), its permissions (managers only; a member, a stranger, someone signed out are refused) and the screen's logic. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words.
+Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/group-manage.test.ts` covers « Manage the group »: its handler (the view, each change, the app's hooks, the routes that are not its own), its permissions (managers only; a member, a stranger, someone signed out are refused) and the screen's logic. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words. `test/pwa.test.mjs` covers the installable apps: the manifests, `buildPwa` on a made-up `dist/` (the shell taken from `index.html`, the version changing with any file, the missing tags or icons refused), the offline page, and the service worker run against a fake network: the shell kept without cookies, no `/api` request (GET or not, a navigation or not, with a session cookie) ever cached or answered, no private, `no-store`, `Vary: Cookie` or error response kept, the pages opening from the shell offline, a new version waiting, reusing the unchanged files, then removing the old cache. `test/ui/pwa.test.ts` checks the bar's catalogs.
 
+### Upgrading to 1.8.0
+
+Nothing to migrate. To make an app installable, follow [Installable apps](#installable-apps): `scripts/pwa.mjs`, the icons, the tags in `index.html`, `buildPwa` in the build and `startPwa` in the page. Apps that skip it are unchanged.
 ### Upgrading to 1.7.0
 
 No migration: « Manage the group » uses the tables as they are. Each app mounts `manageApi` under `/api/groups/:gid/manage` and the screen, and removes its own copy. The apps can be deployed in any order; until one is, it keeps its own screen, on the same data and rules.
