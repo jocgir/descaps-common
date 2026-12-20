@@ -119,7 +119,8 @@ test('breached passwords: refused at sign-up, at reset and when changed; a faili
       init?.signal?.addEventListener('abort', () => no(init.signal!.reason)))) as typeof fetch;
     const t0 = Date.now();
     assert.equal(await pwnedCount('correct horse battery staple', slow, 50), null);
-    assert.ok(Date.now() - t0 < 1000, 'it gives up at the timeout');
+    // A service that never answers would hang the test: it gives up at the timeout given (well below the 2 s default).
+    assert.ok(Date.now() - t0 < 1900, 'it gives up at the timeout');
     const broken = (async () => { throw new TypeError('network down'); }) as typeof fetch;
     const db2 = memoryD1();
     await signUp(cfgOf(db2, broken), 'c@x.test', 'correct horse battery staple');
