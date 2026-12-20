@@ -2,7 +2,7 @@
 
 *Français : [LISEZMOI.md](LISEZMOI.md)*
 
-The code shared by the apps of descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon)): **groups**. A group, its members, couples, responsible parents and families are the same in every app. They are created and edited in either app, under the same rules:
+The code shared by the apps of descaps.ca ([Potluck](https://github.com/jocgir/potluck), [Pigeon](https://github.com/jocgir/pigeon), [Popote](https://github.com/jocgir/popote)): **accounts** (see [Accounts](#accounts)) and **groups**. A group, its members, couples, responsible parents and families are the same in every app. They are created and edited in either app, under the same rules:
 
 - a group has an **owner** (the account that created it) and **managers**; only the owner can drop their own role or deactivate themselves, and at least one manager always remains;
 - only managers add, edit or remove a member, and declare couples and families;
@@ -18,6 +18,8 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/audience.ts`: who is invited to a meal (pure rules);
 - `groups/messages.ts` and `groups/locales/<lang>.json`: every user-facing text of the group rules;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
+- `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
+- `scripts/account-mail.ts`: prints the SQL that saves the descaps-wide Resend key, encrypted;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything.
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
@@ -37,12 +39,38 @@ To add a language: add it to `LANGS`, `LANG_NAMES` and the locales in `i18n/inde
 
 A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, params?)`; each app returns it as JSON with `refusal.text(lang)`. Guest-list labels (`audienceText(audience, families, lang)`) and the default dish categories of a new group (`defaultCategories(lang)`, used by `createGroup(db, account, body, lang)` and `newGroupStmts({ …, lang })`) follow the language too.
 
+## Accounts
+
+One account for every app of descaps.ca, served by each app itself (its own pages, its own look) with this code:
+
+- **Anyone signs up** with an email address: a 6-digit code is emailed to it, and entering it creates the account, the address confirmed. At that step the person chooses a password, or keeps signing in by emailed code.
+- **Once an account has a password**, it signs in with it on every device, and no sign-in code is sent to it any more (`startSignIn` answers `{ method: 'password' }`). A forgotten password is replaced with a reset code: it only lets the person choose a new password, never signs them in, and ends the account's sessions. A signed-in account may set or change its password (the current one is asked); its other sessions end.
+- **More addresses**: an account adds an address, which counts only once confirmed by the code sent to it (`account_emails` holds confirmed addresses only). An address belongs to one account. Any confirmed address signs in; the primary one (`accounts.email`) is used for new groups and cannot be removed.
+- **Groups**: signing in never makes anyone a member. An account belongs to a group only when one of its confirmed addresses is the email of an active member of that group (`MINE`, `accountGroupIds`). Older ties made by a personal link (`members.account_id`) still count for a member with no email, or for an account with no address at all; when such an account confirms an address, its members without an email get it, and from then on it belongs by address (`needsEmail` tells an app to ask for one). No new tie of this kind is made.
+- **Invitations**: an organizer's personal link (`members.link_hash`) is a first-access invitation. `invitation(db, token)` shows what it invites to; once signed in (or signed up), `acceptInvitation` writes the person's own confirmed address on the member and uses the link up.
+- **Creating a group** needs a signed-in account with a confirmed address (`createGroup`, `needConfirmedEmail`).
+- **Sessions**: the `pl_session` cookie (HttpOnly, Secure, SameSite=Lax, for the whole domain on descaps.ca), 180 days after the last visit, extended once a day. The database keeps its SHA-256 only. `sessionAccount`, `openSession`, `closeSession`, `sessionCookies`.
+- **Limits**: 30 seconds between two codes for an address, 6 codes an hour per address, 15 per IP address, 5 tries per code, 10 minutes per code; 10 wrong passwords per address and 30 per IP address in 15 minutes. Codes are stored as an HMAC under `ACCOUNTS_SECRET`, passwords as PBKDF2-SHA256 (a salt per account, the iteration count stored with it: 100,000, Cloudflare Workers' maximum).
+
+Each function takes `accountsConfig(db, ACCOUNTS_SECRET, dev)` and throws a `Refusal` whose text the app shows in the person's language.
+
+### Account emails: one descaps-wide Resend key
+
+Sign-up and sign-in codes, address confirmations and password resets go out with **one Resend key for all of descaps.ca**. A group's own emails (invitations, announcements) still use that group's key (Potluck's `groups.mail_key`). The key and its sender address are saved **once, in the shared database** (`descaps_settings`, row `accounts.mail`), encrypted with AES-GCM under the `ACCOUNTS_SECRET` secret, which every app holds (it is a secret of each app, never in the database). Pigeon and Popote do not hold Potluck's `CONFIG_KEY`, so they cannot read the groups' keys. To save or change the key (nothing is sent anywhere, the SQL goes to wrangler):
+
+```bash
+ACCOUNTS_SECRET=… RESEND_KEY=re_… MAIL_FROM='descaps <comptes@descaps.ca>' node node_modules/descaps-common/scripts/account-mail.ts > /tmp/mail.sql
+npx wrangler d1 execute potluck --remote --file /tmp/mail.sql && rm /tmp/mail.sql
+```
+
+Each app gives the email its own frame and name (`accountMail(purpose, { code, app, host }, lang)` gives the text, `sendAccountMail` sends it). The daily cap (90) is the `day:app` counter Potluck already uses for its key. Locally (`dev`), without a saved key or with the key `simulated`, emails are only logged.
+
 ## In an app
 
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.2.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.3.0" }
 ```
 
 ```ts
@@ -55,7 +83,9 @@ To release a change: merge it here, tag a new version (`git tag v1.1.0 && git pu
 
 ## Database changes
 
-`schema.sql` creates a new database. `migrations/` holds what an existing database needs, to run once on Potluck's: `0001-account-lang.sql` (1.2.0) adds `accounts.lang`.
+`schema.sql` creates a new database. `migrations/` holds what an existing database needs, to run once on Potluck's: `0001-account-lang.sql` (1.2.0) adds `accounts.lang`; `0002-shared-accounts.sql` (1.3.0) adds passwords, `account_emails` (filled with every existing account's address, which counts as confirmed), `account_codes` and `descaps_settings`. Migrations only add: apps still on the previous version keep working until they are deployed, and every session stays valid.
+
+**This repository owns the identity tables** (`accounts`, `account_emails`, `account_codes`, `sessions`, `device_links`, `throttle`, `descaps_settings`) and the group tables: only a migration here changes them, and only Potluck applies it, on its own database. Pigeon and Popote never change this schema (their own `migrations/` are for their own databases). The group tables (`groups`, `members`, `families`…) keep their schema.
 
 ## Tests
 
@@ -63,7 +93,7 @@ To release a change: merge it here, tag a new version (`git tag v1.1.0 && git pu
 npm test
 ```
 
-Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`.
+Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migration 0002 on a 1.2.0 database.
 
 ## License
 

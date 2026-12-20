@@ -9,5 +9,5 @@
     "rootDir": ".",
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["index.ts", "groups/**/*", "i18n/**/*"]
+  "include": ["index.ts", "groups/**/*", "accounts/**/*", "i18n/**/*"]
 }
