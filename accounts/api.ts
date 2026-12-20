@@ -73,7 +73,11 @@ export async function accountPageView(cfg: AccountsConfig, accountId: string, ap
 export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountApiOptions): Promise<Response | null> {
   const path = o.path.replace(/\/+$/, ''), method = req.method.toUpperCase();
   const image = /^\/images\/([^/]+)$/.exec(path);
-  if (image && method === 'GET') return serveImage(cfg.db, decodeURIComponent(image[1]));
+  if (image && method === 'GET') {
+    let id = '';
+    try { id = decodeURIComponent(image[1]); } catch { /* a malformed id is no image */ }
+    return serveImage(cfg.db, id);
+  }
 
   const routes = ['', '/emails', '/emails/confirm', '/emails/primary', '/emails/remove', '/password', '/lang', '/images',
     '/images/default', '/images/here', '/images/remove', '/signout-everywhere'];

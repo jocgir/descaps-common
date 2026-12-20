@@ -163,15 +163,31 @@ export async function mountAccountPage(el: HTMLElement, o: AccountPageOptions): 
     <button type="button" ${cls('', c.secondary)} data-ap="signout-everywhere">${T('signout.button')}</button>
     <p ${cls('ap-error', c.error)} role="alert"></p></section>`;
 
+  /** What had the focus, to give it back after a redraw: an element with an id, or a button by its action and target. */
+  function focusKey(): { id?: string; ap?: string; target?: string; section?: string } | null {
+    const a = el.ownerDocument.activeElement as HTMLElement | null;
+    if (!a || !el.contains(a)) return null;
+    return { id: a.id || undefined, ap: a.dataset.ap, target: a.dataset.id ?? a.dataset.email, section: a.closest('section')?.getAttribute('aria-labelledby') ?? undefined };
+  }
+  function restoreFocus(k: ReturnType<typeof focusKey>): void {
+    if (!k) return;
+    const same = (k.id && el.ownerDocument.getElementById(k.id))
+      || (k.ap && [...el.querySelectorAll<HTMLElement>(`[data-ap="${CSS.escape(k.ap)}"]`)].find(b => (b.dataset.id ?? b.dataset.email) === k.target));
+    if (same) { same.focus(); return; }
+    // The button is gone (an image removed, an address made primary): the section's title takes the focus.
+    const h = k.section && el.ownerDocument.getElementById(k.section);
+    if (h) { h.tabIndex = -1; h.focus(); }
+  }
+
   function draw(v: AccountPageView): void {
-    const focused = el.ownerDocument.activeElement?.id;
+    const focused = focusKey();
     for (const u of unbind) u();
     el.innerHTML = `<div class="ap">${o.title === false ? '' : `<h1 ${cls('', c.title)}>${T('title')}</h1>`}
       <p class="ap-status" role="status" aria-live="polite"></p>
       ${emailsSection(v)}${passwordSection(v)}${imagesSection(v)}${langSection()}${signOutSection()}</div>`;
     const pw = el.querySelector<HTMLInputElement>('#ap-new-pw');
     unbind = pw ? [bindPasswordHint(pw, { lang: o.lang, emails: () => view?.emails.map(e => e.email) ?? [] })] : [];
-    if (focused) el.ownerDocument.getElementById(focused)?.focus();
+    restoreFocus(focused);
   }
   const show = (v: AccountPageView, message?: string): void => {
     view = v;

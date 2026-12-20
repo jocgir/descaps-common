@@ -339,6 +339,7 @@ test('« My account » handler: view, addresses, password, language, images, the
   assert.deepEqual([v.here, v.used], [null, second]);
   const img = await call('GET', '/images/' + first, undefined, '');
   assert.equal(img!.status, 200, 'an image needs no session');
+  assert.equal((await call('GET', '/images/%E0%A4%A', undefined, ''))!.status, 404, 'a malformed id is no image');
   v = await view('POST', '/images/remove', { id: first });
   assert.deepEqual(v.images.map(i => i.id), [second]);
   await refused(call('POST', '/images', { data: image('png') }), 415, 'account.imageType');
