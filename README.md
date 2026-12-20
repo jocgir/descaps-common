@@ -20,7 +20,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/manageApi.ts`: the « Manage the group » handler every app mounts;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), what a new password must be (`passwordRules.ts`) and the breached-password check (`pwned.ts`), images (`images.ts`), the « My account » handler (`api.ts`) and the sign-in handler (`signInApi.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
-- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
+- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep, Ensemble) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
 - `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
 - `pwa/` and `ui/pwa.ts`: what makes the apps installable (manifests, service worker, the « new version » bar), and `scripts/pwa-icons.mjs` for their icons; see [Installable apps](#installable-apps);
@@ -152,7 +152,7 @@ and the page calls `startPwa` once its language is known. On iPhone and iPad an 
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.8.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.9.0" }
 ```
 
 ```ts
@@ -177,6 +177,9 @@ npm test
 
 Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/group-manage.test.ts` covers « Manage the group »: its handler (the view, each change, the app's hooks, the routes that are not its own), its permissions (managers only; a member, a stranger, someone signed out are refused) and the screen's logic. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words. `test/pwa.test.mjs` covers the installable apps: the manifests, `buildPwa` on a made-up `dist/` (the shell taken from `index.html`, the version changing with any file, the missing tags or icons refused), the offline page, and the service worker run against a fake network: the shell kept without cookies, no `/api` request (GET or not, a navigation or not, with a session cookie) ever cached or answered, no private, `no-store`, `Vary: Cookie` or error response kept, the pages opening from the shell offline, a new version waiting, reusing the unchanged files, then removing the old cache. `test/ui/pwa.test.ts` checks the bar's catalogs.
 
+### Upgrading to 1.9.0
+
+Nothing to migrate. Ensemble (ensemble.descaps.ca, the word game) joins the apps that share sign-in: `descapsApps` lists it, and its id `ensemble` is used by « My account » (the image used in the app). An app that moves to 1.9.0 shows it in its menu.
 ### Upgrading to 1.8.0
 
 Nothing to migrate. To make an app installable, follow [Installable apps](#installable-apps): `scripts/pwa.mjs`, the icons, the tags in `index.html`, `buildPwa` in the build and `startPwa` in the page. Apps that skip it are unchanged.

@@ -15,7 +15,7 @@ import ko from './locales/ko.json' with { type: 'json' };
 import hi from './locales/hi.json' with { type: 'json' };
 import ht from './locales/ht.json' with { type: 'json' };
 
-export const APP_IDS = ['potluck', 'pigeon', 'popote', 'pep'] as const;
+export const APP_IDS = ['potluck', 'pigeon', 'popote', 'pep', 'ensemble'] as const;
 export type AppId = typeof APP_IDS[number];
 
 /** The one-line descriptions, one catalog per language (keys: the app ids). */
@@ -41,7 +41,9 @@ const ICONS: Record<AppId, string> = {
   // An open book.
   popote: svg('<path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/>'),
   // A dumbbell.
-  pep: svg('<path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/>')
+  pep: svg('<path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/>'),
+  // Four letter tiles, two by two.
+  ensemble: svg('<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>')
 };
 
 /** Popote's name and address follow the language: Popote (popote.descaps.ca) in French, Pie (pie.descaps.ca) elsewhere. */
@@ -49,7 +51,8 @@ const NAMES: Record<AppId, (lang: Lang) => { name: string; host: string }> = {
   potluck: () => ({ name: 'Potluck', host: 'potluck.descaps.ca' }),
   pigeon: () => ({ name: 'Pigeon', host: 'pigeon.descaps.ca' }),
   popote: lang => lang === 'fr' ? { name: 'Popote', host: 'popote.descaps.ca' } : { name: 'Pie', host: 'pie.descaps.ca' },
-  pep: () => ({ name: 'Pep', host: 'pep.descaps.ca' })
+  pep: () => ({ name: 'Pep', host: 'pep.descaps.ca' }),
+  ensemble: () => ({ name: 'Ensemble', host: 'ensemble.descaps.ca' })
 };
 
 /** One app in a language. */

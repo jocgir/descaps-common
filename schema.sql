@@ -73,7 +73,7 @@ CREATE INDEX IF NOT EXISTS account_images_account ON account_images(account_id);
 -- The image an app shows for an account ("the image used here"); without a row, the account's default image.
 CREATE TABLE IF NOT EXISTS account_app_images (
   account_id TEXT NOT NULL,
-  app TEXT NOT NULL,                   -- an app id: potluck, pigeon, popote
+  app TEXT NOT NULL,                   -- an app id: potluck, pigeon, popote, pep, ensemble
   image_id TEXT NOT NULL,
   PRIMARY KEY (account_id, app)
 );
