@@ -21,7 +21,8 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
 - `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
 - `scripts/account-mail.ts`: prints the SQL that saves the descaps-wide Resend key, encrypted;
-- `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything.
+- `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
+- `ui/`: the language menu of the pages, with its flags (`descaps-common/ui`, below).
 
 Code, comments and names are in English; only LISEZMOI.md is in French.
 
@@ -36,7 +37,18 @@ The apps are multilingual: no sentence lives in the code, only a message key. Th
 - `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` format through `Intl`;
 - `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) lists what a set of catalogs lacks: a key missing in a language, a key unknown in French, invalid ICU, other arguments than in French. Each repository's tests call it on its own catalogs.
 
-To add a language: add it to `LANGS`, `LANG_NAMES` and the locales in `i18n/index.ts`, then add its catalog here and in each app; the tests say what is missing.
+To add a language: add it to `LANGS`, `LANG_NAMES` and the locales in `i18n/index.ts`, give it a flag in `ui/flags.ts` (`FLAG_OF`), then add its catalog here and in each app; the tests say what is missing.
+
+### The language menu
+
+`descaps-common/ui` is the language menu every app shows: each language with a small flag and its name in itself. Flag emoji do not render on Windows, so the flags are inline SVG (`ui/flags.ts`), drawn in a 3:2 frame and simplified (no coats of arms), a few hundred bytes each. A native `<select>` cannot show an image, so the menu is a custom dropdown with the semantics of a select-only combobox (WAI-ARIA): a button that keeps the focus and a listbox. ↓ ↑ Home End PageUp PageDown move, Enter or Space choose, Escape closes, typing letters jumps to a language; a tap works the same on a phone.
+
+- `langPicker(lang, { label, name?, className?, langs?, align? })` returns the menu's HTML for a template; `label` is its accessible name in the page's language;
+- `bindLangPickers(onChoose)` makes every menu of the page work, once, even after it is drawn again; the app decides what a choice does (its cookie, the account's language) in `onChoose(lang)`. After a redraw, the focus goes back to the menu of the same `name`;
+- the styles come with `bindLangPickers` and have no specificity (`:where`), so the app's CSS wins; `--lp-bg`, `--lp-ink`, `--lp-line` and `--lp-active` colour the list, which otherwise follows the page's light or dark scheme;
+- `langFlag(lang)` and `flagSvg(flag)` give a flag alone.
+
+A language is spoken in several countries; `FLAG_OF` picks its flag: French shows Québec's flag, English Canada's, Spanish Spain's, Portuguese Brazil's (its locale is pt-BR), and each other language its country's. France, the United Kingdom and the United States are also drawn, ready to swap in.
 
 A refusal is thrown as `Refusal(status, key, params)` by `refuse(status, key, params?)`; each app returns it as JSON with `refusal.text(lang)`. Guest-list labels (`audienceText(audience, families, lang)`) and the default dish categories of a new group (`defaultCategories(lang)`, used by `createGroup(db, account, body, lang)` and `newGroupStmts({ …, lang })`) follow the language too.
 

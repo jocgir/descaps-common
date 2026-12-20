@@ -21,7 +21,8 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
 - `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur ;
 - `scripts/account-mail.ts` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ;
-- `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout.
+- `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
+- `ui/` : le menu des langues des pages, avec ses drapeaux (`descaps-common/ui`, plus bas).
 
 Le code, ses commentaires et ses noms sont en anglais ; seul ce fichier est en français.
 
@@ -36,7 +37,18 @@ Les apps sont multilingues : aucune phrase ne vit dans le code, seulement une cl
 - `formatDate`, `formatNumber`, `formatMoney`, `formatPercent`, `formatList` passent par `Intl` ;
 - `checkCatalogs(catalogs)` (`descaps-common/i18n/check`) liste ce qui manque à des catalogues : une clé absente d'une langue, une clé inconnue en français, de l'ICU invalide, d'autres arguments qu'en français. Les tests de chaque dépôt l'appellent sur ses propres catalogues.
 
-Pour ajouter une langue : l'ajouter à `LANGS`, `LANG_NAMES` et aux locales dans `i18n/index.ts`, puis ajouter son catalogue ici et dans chaque app ; les tests disent ce qui manque.
+Pour ajouter une langue : l'ajouter à `LANGS`, `LANG_NAMES` et aux locales dans `i18n/index.ts`, lui donner un drapeau dans `ui/flags.ts` (`FLAG_OF`), puis ajouter son catalogue ici et dans chaque app ; les tests disent ce qui manque.
+
+### Le menu des langues
+
+`descaps-common/ui` est le menu des langues de toutes les apps : chaque langue avec un petit drapeau et son nom dans sa propre langue. Les émojis de drapeaux ne s'affichent pas sous Windows, donc les drapeaux sont en SVG intégré (`ui/flags.ts`), dessinés dans un cadre 3:2 et simplifiés (sans armoiries), quelques centaines d'octets chacun. Un `<select>` natif ne peut pas montrer d'image : le menu est donc une liste déroulante sur mesure, avec la sémantique d'une liste déroulante à sélection seule (WAI-ARIA) : un bouton qui garde le focus et une liste. ↓ ↑ Début Fin PgPréc PgSuiv déplacent, Entrée ou Espace choisissent, Échap ferme, taper des lettres saute à une langue ; un toucher fait de même sur un téléphone.
+
+- `langPicker(lang, { label, name?, className?, langs?, align? })` rend le HTML du menu pour un gabarit ; `label` est son nom accessible dans la langue de la page ;
+- `bindLangPickers(onChoose)` fait marcher tous les menus de la page, une seule fois, même redessinés ; l'app décide de ce que fait un choix (son témoin, la langue du compte) dans `onChoose(lang)`. Après un redessin, le focus revient au menu du même `name` ;
+- les styles viennent avec `bindLangPickers` et n'ont aucune spécificité (`:where`), donc le CSS de l'app l'emporte ; `--lp-bg`, `--lp-ink`, `--lp-line` et `--lp-active` colorent la liste, qui suit sinon le thème clair ou sombre de la page ;
+- `langFlag(lang)` et `flagSvg(flag)` donnent un drapeau seul.
+
+Une langue se parle dans plusieurs pays ; `FLAG_OF` choisit son drapeau : le français montre le drapeau du Québec, l'anglais celui du Canada, l'espagnol celui de l'Espagne, le portugais celui du Brésil (sa locale est pt-BR), et chaque autre langue celui de son pays. La France, le Royaume-Uni et les États-Unis sont aussi dessinés, prêts à servir.
 
 Un refus est lancé comme `Refusal(status, key, params)` par `refuse(status, key, params?)` ; chaque app le rend en JSON avec `refusal.text(lang)`. Les libellés des listes d'invités (`audienceText(audience, families, lang)`) et les catégories de plats d'un nouveau groupe (`defaultCategories(lang)`, utilisées par `createGroup(db, account, body, lang)` et `newGroupStmts({ …, lang })`) suivent aussi la langue.
 

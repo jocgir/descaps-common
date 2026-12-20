@@ -14,5 +14,6 @@
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true
   },
-  "include": ["index.ts", "groups/**/*", "accounts/**/*", "apps/**/*", "i18n/**/*", "scripts/**/*", "test/**/*"]
+  "include": ["index.ts", "groups/**/*", "accounts/**/*", "apps/**/*", "i18n/**/*", "scripts/**/*", "test/**/*"],
+  "exclude": ["test/ui/**/*"]
 }

@@ -21,6 +21,10 @@
       "types": "./dist/apps/index.d.ts",
       "default": "./dist/apps/index.js"
     },
+    "./ui": {
+      "types": "./dist/ui/langPicker.d.ts",
+      "default": "./dist/ui/langPicker.js"
+    },
     "./schema.sql": "./schema.sql"
   },
   "files": [
@@ -31,15 +35,18 @@
     "apps",
     "scripts",
     "i18n",
+    "ui",
     "schema.sql",
     "tsconfig.json",
     "tsconfig.build.json",
-    "migrations"
+    "migrations",
+    "tsconfig.ui.json",
+    "tsconfig.ui.build.json"
   ],
   "scripts": {
-    "prepare": "tsc -p tsconfig.build.json",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
-    "typecheck": "tsc -p ."
+    "prepare": "tsc -p tsconfig.build.json && tsc -p tsconfig.ui.build.json",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts test/ui/*.test.ts",
+    "typecheck": "tsc -p . && tsc -p tsconfig.ui.json"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",

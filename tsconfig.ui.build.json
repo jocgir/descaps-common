@@ -1,0 +1,13 @@
+{
+  // Compiles ui/ to dist/ui/ (JavaScript + type declarations), with the DOM's types.
+  "extends": "./tsconfig.ui.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "outDir": "dist",
+    "rootDir": ".",
+    "types": []
+  },
+  "include": ["ui/**/*"]
+}
