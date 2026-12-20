@@ -29,6 +29,10 @@
       "types": "./dist/ui/accountPage.d.ts",
       "default": "./dist/ui/accountPage.js"
     },
+    "./ui/signin": {
+      "types": "./dist/ui/signIn.d.ts",
+      "default": "./dist/ui/signIn.js"
+    },
     "./schema.sql": "./schema.sql"
   },
   "files": [

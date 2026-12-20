@@ -1,4 +1,4 @@
-// The styles of « My account » and of the password hint. Every rule is :where(), of no specificity: the app's own CSS
+// The styles of « My account », of the sign-in form and of the password hint. Every rule is :where(), of no specificity: the app's own CSS
 // wins wherever it applies, and the page takes the app's look through the classes it is given (AccountPageOptions).
 // --ap-accent colours the bar and the chosen image; --ap-line the outlines.
 export const ACCOUNT_PAGE_CSS = `
@@ -28,6 +28,8 @@ export const ACCOUNT_PAGE_CSS = `
 :where(.ap-image .ap-actions) {display:grid;gap:.25rem;width:100%}
 :where(.ap-file) {position:absolute;width:1px;height:1px;opacity:0}
 :where(.ap-file:focus-visible + label) {outline:2px solid currentColor;outline-offset:2px}
+:where(.si-links) {display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.75rem 0}
+:where(.si-note) {margin-block:.5rem}
 .ap-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 `;
 

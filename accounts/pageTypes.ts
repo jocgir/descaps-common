@@ -29,3 +29,10 @@ export interface AccountPageView extends AccountImages {
   /** Locally, without a mail key: the code just "sent". */
   devCode?: string;
 }
+
+/** What signing in's /start answers. */
+export type SignInStart = { method: 'password' } | { method: 'code'; known: boolean; devCode?: string };
+/** What /code and /password answer (with the session cookie). */
+export interface SignedIn { ok: true; created: boolean }
+/** What /reset answers. */
+export interface CodeSent { ok: true; devCode?: string }
