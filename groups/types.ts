@@ -74,3 +74,19 @@ export interface GroupMemberView {
   linked?: boolean;
   linkPending?: boolean;
 }
+
+/** « Manage the group »'s view (manageApi): the group as readGroup gives it, each member's image in this app, and
+ *  what the app adds of its own (`extra`, which the app's part of the screen reads). */
+export interface ManageView extends GroupView {
+  members: ManageMemberView[];
+  extra?: Record<string, unknown>;
+  /** After an addition: the new member's id; after a removal: whether they stayed, inactive. */
+  added?: string;
+  kept?: boolean;
+}
+export interface ManageMemberView extends GroupMemberView {
+  /** The member's image in this app (its address), or null. */
+  image?: string | null;
+  /** The app's own about this member (e.g. Potluck: dishes brought). */
+  extra?: Record<string, unknown>;
+}

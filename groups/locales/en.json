@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name} cannot be a responsible parent: it takes an active member who logs in",
   "partner.self": "A person cannot be their own partner",
   "partner.inactive": "The partner must be an active member",
-  "family.nameRequired": "Each family needs a name",
+  "family.nameRequired": "Each sub-group needs a name",
   "audience.people": "{n, plural, one {# person} other {# people}}",
   "audience.wholeGroup": "The whole group",
   "audience.somePeople": "Some people",

@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name} 不能担任负责人：需要一位会登录的活跃成员",
   "partner.self": "一个人不能是自己的伴侣",
   "partner.inactive": "伴侣必须是活跃成员",
-  "family.nameRequired": "每个家庭都需要一个名字",
+  "family.nameRequired": "每个子群组都需要一个名字",
   "audience.people": "{n, plural, other {# 人}}",
   "audience.wholeGroup": "整个群组",
   "audience.somePeople": "部分人员",

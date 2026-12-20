@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name} не может быть ответственным: нужен активный участник, который входит в приложение",
   "partner.self": "Человек не может быть своим собственным партнёром",
   "partner.inactive": "Партнёр должен быть активным участником",
-  "family.nameRequired": "У каждой семьи должно быть название",
+  "family.nameRequired": "У каждой подгруппы должно быть название",
   "audience.people": "{n, plural, one {# человек} few {# человека} many {# человек} other {# человека}}",
   "audience.wholeGroup": "Вся группа",
   "audience.somePeople": "Несколько человек",

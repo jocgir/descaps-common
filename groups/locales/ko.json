@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name}님은 책임자가 될 수 없습니다: 로그인하는 활성 멤버여야 합니다",
   "partner.self": "자기 자신을 파트너로 지정할 수 없습니다",
   "partner.inactive": "파트너는 활성 멤버여야 합니다",
-  "family.nameRequired": "모든 가족에 이름이 필요합니다",
+  "family.nameRequired": "모든 하위 그룹에 이름이 필요합니다",
   "audience.people": "{n, plural, other {#명}}",
   "audience.wholeGroup": "그룹 전체",
   "audience.somePeople": "일부 인원",

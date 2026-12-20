@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name} ज़िम्मेदार नहीं हो सकते: लॉग इन करने वाला एक सक्रिय सदस्य चाहिए",
   "partner.self": "कोई व्यक्ति अपना ही साथी नहीं हो सकता",
   "partner.inactive": "साथी एक सक्रिय सदस्य होना चाहिए",
-  "family.nameRequired": "हर परिवार का एक नाम होना चाहिए",
+  "family.nameRequired": "हर उप-समूह का एक नाम होना चाहिए",
   "audience.people": "{n, plural, one {# व्यक्ति} other {# लोग}}",
   "audience.wholeGroup": "पूरा समूह",
   "audience.somePeople": "कुछ लोग",

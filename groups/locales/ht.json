@@ -17,7 +17,7 @@
   "member.parentCannotLogin": "{name} pa ka responsab: fò se yon manm aktif ki konekte",
   "partner.self": "Yon moun pa ka konjwen pwòp tèt li",
   "partner.inactive": "Konjwen an dwe yon manm aktif",
-  "family.nameRequired": "Chak fanmi bezwen yon non",
+  "family.nameRequired": "Chak sou-gwoup bezwen yon non",
   "audience.people": "{n, plural, one {# moun} other {# moun}}",
   "audience.wholeGroup": "Tout gwoup la",
   "audience.somePeople": "Kèk moun",
