@@ -6,7 +6,7 @@
 //
 // appSwitcher() returns the HTML, for any template; bindAppSwitchers() listens once on the document, so a header
 // drawn again needs no new binding. Its styles come with bindAppSwitchers(), at no specificity (:where), so an
-// app's own CSS wins (but a closed menu stays hidden); --as-bg, --as-ink, --as-line, --as-muted and --as-active
+// app's own CSS wins (but a closed menu stays hidden, and its entries keep the menu's ink against a page's link colour); --as-bg, --as-ink, --as-line, --as-muted and --as-active
 // colour the menu.
 import { descapsApp, descapsApps, type AppId } from '../apps/index.ts';
 import { langOf, locale, type Lang, type LangChoice } from '../i18n/index.ts';
@@ -67,6 +67,8 @@ export const APP_SWITCHER_CSS = `
 :where(.as-btn[aria-expanded=true])::after{transform:translateY(.1em) rotate(-135deg)}
 :where(.as-menu){position:fixed;z-index:1000;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;margin:0;padding:6px;width:max-content;max-width:min(24rem,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;background:var(--as-bg,Canvas);color:var(--as-ink,CanvasText);border:1px solid var(--as-line,color-mix(in srgb,CanvasText 18%,transparent));border-radius:12px;box-shadow:0 12px 32px rgb(0 0 0/.28);font-size:15px;font-weight:400;letter-spacing:normal;line-height:1.3;text-align:start;text-transform:none}
 .as-menu[hidden]{display:none!important}
+/* An app's own link colour (a{color:…}) would win over :where(): the entries take the menu's ink. */
+.as-menu .as-item{color:var(--as-ink,CanvasText)}
 :where(.as-item){display:flex;align-items:center;gap:.75em;padding:.55em .75em;border-radius:8px;color:inherit;text-decoration:none;outline:none}
 :where(.as-item) svg{flex:none;width:24px;height:24px}
 :where(.as-item:hover,.as-item:focus-visible,.as-item:focus){background:var(--as-active,color-mix(in srgb,CanvasText 10%,transparent))}
