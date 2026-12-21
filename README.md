@@ -152,7 +152,7 @@ and the page calls `startPwa` once its language is known. On iPhone and iPad an 
 Each app depends on this repository as an npm package, pinned to a version tag, and imports from it; no app keeps a copy:
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.9.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v2.0.0" }
 ```
 
 ```ts
@@ -176,6 +176,15 @@ npm test
 ```
 
 Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/group-manage.test.ts` covers « Manage the group »: its handler (the view, each change, the app's hooks, the routes that are not its own), its permissions (managers only; a member, a stranger, someone signed out are refused) and the screen's logic. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words. `test/pwa.test.mjs` covers the installable apps: the manifests, `buildPwa` on a made-up `dist/` (the shell taken from `index.html`, the version changing with any file, the missing tags or icons refused), the offline page, and the service worker run against a fake network: the shell kept without cookies, no `/api` request (GET or not, a navigation or not, with a session cookie) ever cached or answered, no private, `no-store`, `Vary: Cookie` or error response kept, the pages opening from the shell offline, a new version waiting, reusing the unchanged files, then removing the old cache. `test/ui/pwa.test.ts` checks the bar's catalogs.
+
+### Upgrading to 2.0.0
+
+No migration: `events.audience` keeps its stored format. `Audience` is now a union with one kind per way of inviting: `{ kind: 'group', add, remove }`, `{ kind: 'families', families, add, remove }` or `{ kind: 'people', ids }`. In an app:
+
+- `parseAud(s)` becomes `readAudience(s)`, which never returns `null`: the whole group is `wholeGroup()`.
+- Write with `storeAudience(a)` (NULL for the whole group), never `JSON.stringify` an `Audience`.
+- `normalizeAudience(body)` returns an `Audience` or `'empty'`, never `null`. It still takes the old `{ all, families, add, remove }` shape, so pages loaded before the upgrade keep saving.
+- `audienceText(a, …)` takes an `Audience`; it still returns `null` for the whole group.
 
 ### Upgrading to 1.9.0
 

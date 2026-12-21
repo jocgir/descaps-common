@@ -1,7 +1,7 @@
 // Before families or members change, the guest list of every past meal that depends on them is frozen:
 // a baby or a new partner must not show up in the meals before they arrived.
 // It is a rule of the shared database: every app that changes a group follows it.
-import { fixedList, today, inPastList, dependsOnFamilies, type FamilyMap } from './audience.ts';
+import { fixedList, storeAudience, today, inPastList, dependsOnFamilies, type FamilyMap } from './audience.ts';
 import type { MemberRow } from './types.ts';
 
 /** member id → ids of their families in a group. */
@@ -23,7 +23,7 @@ export async function freezePast(db: D1Database, groupId: string): Promise<void>
   const stmts: D1PreparedStatement[] = [];
   for (const e of evs) {
     const ids = members.filter(p => inPastList(e, p, familiesOf)).map(p => p.id);
-    if (ids.length) stmts.push(db.prepare('UPDATE events SET audience=? WHERE id=?').bind(JSON.stringify(fixedList(ids)), e.id));
+    if (ids.length) stmts.push(db.prepare('UPDATE events SET audience=? WHERE id=?').bind(storeAudience(fixedList(ids)), e.id));
   }
   if (stmts.length) await db.batch(stmts);
 }
