@@ -152,7 +152,7 @@ et la page appelle `startPwa` dès que sa langue est connue. Sur iPhone et iPad,
 Chaque app dépend de ce dépôt comme d'un paquet npm, fixé à une étiquette de version, et importe depuis lui ; aucune app n'en garde de copie :
 
 ```json
-"dependencies": { "descaps-common": "github:jocgir/descaps-common#v1.9.0" }
+"dependencies": { "descaps-common": "github:jocgir/descaps-common#v2.0.0" }
 ```
 
 ```ts
@@ -176,6 +176,15 @@ npm test
 ```
 
 Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et les migrations 0002 et 0003 sur une base 1.2.0. `test/account-center.test.ts` couvre les règles des mots de passe, la vérification des mots de passe divulgués (le service simulé : seul le préfixe envoyé, l'en-tête de remplissage, une panne ou un délai dépassé laissent passer le mot de passe), le poivre et la mise à jour des anciens hachages, les images (types, taille, 6 au plus, celle par défaut, le choix de chaque app, les images des membres, l'adresse en cache), « Me déconnecter de tous mes appareils », le gestionnaire de « Mon compte » et le script de copie des avatars. `test/sign-in.test.ts` mène les étapes de la connexion contre `signInApi` : un nouveau compte par code avec son mot de passe, l'étape du mot de passe, « Mot de passe oublié », « Renvoyer », « Utiliser une autre adresse », ce que gardent une nouvelle visite et un redessin, les routes propres aux apps. `test/group-manage.test.ts` couvre « Gérer le groupe » : son gestionnaire (la vue, chaque changement, les crochets de l'app, les routes qui ne sont pas les siennes), ses permissions (gestionnaires seulement ; un membre, une personne étrangère au groupe, une personne déconnectée sont refusés) et la logique de l'écran. `test/ui/accountPage.test.ts` vérifie les catalogues de la page et les mots de l'indice de mot de passe. `test/pwa.test.mjs` couvre les apps installables : les manifestes, `buildPwa` sur un `dist/` inventé (la coquille tirée d'`index.html`, la version qui change avec n'importe quel fichier, les balises ou icônes manquantes refusées), la page hors ligne, et le service worker lancé contre un faux réseau : la coquille gardée sans témoins, aucune requête `/api` (GET ou non, navigation ou non, avec un témoin de session) jamais gardée ni servie, aucune réponse privée, `no-store`, `Vary: Cookie` ou en erreur gardée, les pages qui s'ouvrent hors ligne à partir de la coquille, une nouvelle version qui attend, reprend les fichiers inchangés, puis retire l'ancienne cache. `test/ui/pwa.test.ts` vérifie les catalogues de la barre.
+
+### Passer à 2.0.0
+
+Rien à migrer : `events.audience` garde son format. `Audience` est maintenant une union, une sorte par façon d'inviter : `{ kind: 'group', add, remove }`, `{ kind: 'families', families, add, remove }` ou `{ kind: 'people', ids }`. Dans une app :
+
+- `parseAud(s)` devient `readAudience(s)`, qui ne rend jamais `null` : tout le groupe, c'est `wholeGroup()`.
+- On écrit avec `storeAudience(a)` (NULL pour tout le groupe), jamais avec `JSON.stringify` d'une `Audience`.
+- `normalizeAudience(body)` rend une `Audience` ou `'empty'`, jamais `null`. Elle accepte encore l'ancienne forme `{ all, families, add, remove }` : les pages chargées avant la mise à jour peuvent encore enregistrer.
+- `audienceText(a, …)` prend une `Audience` ; il rend toujours `null` pour tout le groupe.
 
 ### Passer à 1.9.0
 
