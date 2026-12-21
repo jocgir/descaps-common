@@ -20,7 +20,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/manageApi.ts`: the « Manage the group » handler every app mounts;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), what a new password must be (`passwordRules.ts`) and the breached-password check (`pwned.ts`), images (`images.ts`), the « My account » handler (`api.ts`) and the sign-in handler (`signInApi.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
-- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep, Ensemble) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code;
+- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep, Ensemble) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code. `ui/appSwitcher.ts` (`descaps-common/ui/apps`) puts them on the app's logo: see [The app switcher](#the-app-switcher);
 - `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
 - `pwa/` and `ui/pwa.ts`: what makes the apps installable (manifests, service worker, the « new version » bar), and `scripts/pwa-icons.mjs` for their icons; see [Installable apps](#installable-apps);
@@ -124,6 +124,10 @@ npx wrangler d1 execute potluck --remote --file /tmp/mail.sql && rm /tmp/mail.sq
 
 Each app gives the email its own frame and name (`accountMail(purpose, { code, app, host }, lang)` gives the text, `sendAccountMail` sends it). The daily cap (90) is the `day:app` counter Potluck already uses for its key. Locally (`dev`), without a saved key or with the key `simulated`, emails are only logged.
 
+## The app switcher
+
+Every app puts the switcher on its logo, for everyone, signed in or not: a tap on the logo opens a menu whose first entry is the app's own home, then the other apps (icon, name, one line). `appSwitcher(app, { lang, logo, home?, className?, menuClass? })` (`descaps-common/ui/apps`) returns its HTML for a template: `logo` is the app's own logo as HTML, `home` its home's address (default `/`). `bindAppSwitchers()` makes every switcher of the page work, once drawn again too. It is a WAI-ARIA menu button: Enter, Space or ↓ open it on the first entry, ↑ on the last, ↓ ↑ Home End move, Escape closes, Tab leaves. Its words (`APP_SWITCHER_TEXT`) are bundled for the 12 languages. Its styles are `:where()`, of no specificity; `--as-bg`, `--as-ink`, `--as-line`, `--as-muted` and `--as-active` colour the menu. The apps no longer list the others in the account menu or under the sign-in page.
+
 ## Installable apps
 
 The apps install on a phone, a tablet or a computer (« Add to Home Screen »): full screen, their own icon, an instant start and a page that still opens offline. What they share is here:
@@ -176,6 +180,10 @@ npm test
 ```
 
 Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/group-manage.test.ts` covers « Manage the group »: its handler (the view, each change, the app's hooks, the routes that are not its own), its permissions (managers only; a member, a stranger, someone signed out are refused) and the screen's logic. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words. `test/pwa.test.mjs` covers the installable apps: the manifests, `buildPwa` on a made-up `dist/` (the shell taken from `index.html`, the version changing with any file, the missing tags or icons refused), the offline page, and the service worker run against a fake network: the shell kept without cookies, no `/api` request (GET or not, a navigation or not, with a session cookie) ever cached or answered, no private, `no-store`, `Vary: Cookie` or error response kept, the pages opening from the shell offline, a new version waiting, reusing the unchanged files, then removing the old cache. `test/ui/pwa.test.ts` checks the bar's catalogs.
+
+### Upgrading to 2.1.0
+
+Nothing to migrate. To move the other apps from the account menu to the logo: draw the logo with `appSwitcher(...)`, call `bindAppSwitchers()` once, and remove the old list.
 
 ### Upgrading to 2.0.0
 
