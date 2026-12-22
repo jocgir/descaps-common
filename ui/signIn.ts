@@ -15,6 +15,7 @@ import { SignInFlow, type SignInRoutes, type SignInRequest } from './signInFlow.
 import type { AccountPageClasses } from './accountPage.ts';
 
 export { SignInFlow, CODE_MS, DEFAULT_SIGN_IN_ROUTES, type SignInStep, type SignInRoutes } from './signInFlow.ts';
+export { signOut } from './signOut.ts';
 
 export interface SignInOptions {
   /** Where the app's sign-in API is (signInApi mounted there, or the app's own routes, see `routes`), e.g. '/api/auth'. */
