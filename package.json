@@ -74,7 +74,7 @@
     "prepare": "tsc -p tsconfig.build.json && tsc -p tsconfig.ui.build.json",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts test/ui/*.test.ts test/*.test.mjs",
     "typecheck": "tsc -p . && tsc -p tsconfig.ui.json",
-    "lint": "biome ci .",
+    "lint": "biome ci --error-on-warnings .",
     "format": "biome check --write ."
   },
   "devDependencies": {

@@ -34,7 +34,7 @@ function browser(cfg: AccountsConfig) {
       if (!res) throw new Error('404 ' + url);
       for (const c of res.headers.getSetCookie()) {
         const m = /^pl_session=([^;]*)/.exec(c);
-        if (m && m[1]) cookie = `pl_session=${m[1]}`;
+        if (m?.[1]) cookie = `pl_session=${m[1]}`;
       }
       return (await res.json()) as T;
     } catch (e) {

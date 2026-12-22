@@ -206,7 +206,7 @@ function typeAhead(picker: Element, key: string): Item | undefined {
   // Regions share their language's name: only the languages are matched.
   const items = visible(picker).filter(i => !i.classList.contains('lp-kid'));
   const at = active(picker);
-  const from = Math.max(0, items.indexOf(at && at.classList.contains('lp-kid') ? parentOf(at)! : at!));
+  const from = Math.max(0, items.indexOf(at?.classList.contains('lp-kid') ? parentOf(at)! : at!));
   // The same letter again moves on to the next language starting with it.
   const same = [...typed].every(c => c === typed[0]);
   const query = (same ? typed[0] : typed).toLocaleLowerCase();

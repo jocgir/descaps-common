@@ -135,7 +135,7 @@ test('the worker keeps the shell at install, fetched without cookies', async () 
 
 test('no /api response is ever cached or answered by the worker', async () => {
   const sw = worker(
-    req =>
+    () =>
       new Response(JSON.stringify({ email: 'x@descaps.test' }), {
         status: 200,
         headers: { 'Content-Type': 'application/json', 'Set-Cookie': 'pl_session=abc' },
@@ -170,13 +170,13 @@ test('no /api response is ever cached or answered by the worker', async () => {
 
 test('a response that could carry the session is never kept, even for a shell path', async () => {
   for (const headers of [{ 'Cache-Control': 'private, max-age=60' }, { 'Cache-Control': 'no-store' }, { Vary: 'Cookie' }]) {
-    const sw = worker(req => new Response('x', { status: 200, headers }));
+    const sw = worker(() => new Response('x', { status: 200, headers }));
     await assert.rejects(sw.install(), 'the install fails rather than keep it');
     const { handled } = await sw.fetch('/chunks/ja-B.js');
     assert.ok(handled);
     assert.deepEqual(sw.puts, [], JSON.stringify(headers));
   }
-  const sw = worker(req => new Response('x', { status: 404 }));
+  const sw = worker(() => new Response('x', { status: 404 }));
   await sw.fetch('/chunks/ja-B.js');
   assert.deepEqual(sw.puts, [], 'an error is not kept');
 });
