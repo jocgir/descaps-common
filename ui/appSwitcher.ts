@@ -12,6 +12,7 @@
 // app's own CSS wins (but a closed menu stays hidden, and its entries keep the menu's ink against a page's link colour); --as-bg, --as-ink, --as-line, --as-muted and --as-active
 // colour the menu.
 import { descapsApp, descapsApps, type AppId } from '../apps/index.ts';
+import { bindMenus } from './menuButton.ts';
 import { langOf, locale, type Lang, type LangChoice } from '../i18n/index.ts';
 
 /** The switcher's words in each language: the logo's accessible name, the home entry, the other apps' heading. */
@@ -94,7 +95,8 @@ export const APP_SWITCHER_CSS = `
 `;
 
 const styledDocs = new WeakSet<Document>();
-function addStyles(doc: Document): void {
+/** Adds the styles to a document, once (the account menu's box and entries use them too). */
+export function addSwitcherStyles(doc: Document): void {
   if (styledDocs.has(doc)) return;
   styledDocs.add(doc);
   const sheet = new CSSStyleSheet();
@@ -102,106 +104,8 @@ function addStyles(doc: Document): void {
   doc.adoptedStyleSheets = [sheet, ...doc.adoptedStyleSheets];
 }
 
-const parts = (sw: Element) => ({
-  button: sw.querySelector<HTMLButtonElement>('.as-btn')!,
-  menu: sw.querySelector<HTMLDivElement>('.as-menu')!,
-  items: [...sw.querySelectorAll<HTMLAnchorElement>('.as-item')],
-});
-const isOpen = (sw: Element): boolean => !parts(sw).menu.hidden;
-
-/** Places the open menu under the logo (above it when there is more room there), lined up with its start, inside the window. */
-function place(sw: HTMLElement): void {
-  const { button, menu } = parts(sw);
-  const r = button.getBoundingClientRect(), gap = 6, margin = 8;
-  const win = sw.ownerDocument.defaultView!;
-  const below = win.innerHeight - r.bottom - gap - margin, above = r.top - gap - margin;
-  const up = below < 220 && above > below;
-  menu.style.maxHeight = `${Math.min(win.innerHeight * 0.8, up ? above : below)}px`;
-  menu.style.top = up ? '' : `${r.bottom + gap}px`;
-  menu.style.bottom = up ? `${win.innerHeight - r.top + gap}px` : '';
-  const rtl = win.getComputedStyle(sw).direction === 'rtl';
-  const w = menu.offsetWidth;
-  const left = rtl ? r.right - w : r.left;
-  menu.style.left = `${Math.max(margin, Math.min(left, win.innerWidth - margin - w))}px`;
-}
-function open(sw: HTMLElement, at: 'first' | 'last' | null): void {
-  const { button, menu, items } = parts(sw);
-  menu.hidden = false;
-  place(sw);
-  button.setAttribute('aria-expanded', 'true');
-  if (at) (at === 'first' ? items[0] : items.at(-1))?.focus();
-}
-function close(sw: Element, refocus = false): void {
-  const { button, menu } = parts(sw);
-  if (menu.hidden) return;
-  menu.hidden = true;
-  button.setAttribute('aria-expanded', 'false');
-  if (refocus) button.focus();
-}
-
 /** Makes every switcher of the page work, now and once drawn again. Returns a function that stops listening. */
 export function bindAppSwitchers(doc: Document = document): () => void {
-  addStyles(doc);
-  const win = doc.defaultView ?? window;
-  const switcherOf = (t: EventTarget | null): HTMLElement | null => (t instanceof Element ? t.closest<HTMLElement>('[data-app-switcher]') : null);
-  const closeAll = (except?: Element | null): void => {
-    for (const sw of doc.querySelectorAll('[data-app-switcher]')) if (sw !== except) close(sw);
-  };
-
-  const onClick = (e: MouseEvent): void => {
-    const sw = switcherOf(e.target);
-    closeAll(sw);
-    if (!sw) return;
-    const target = e.target as Element;
-    if (target.closest('.as-btn')) {
-      // A tap opens without moving the focus (a keyboard's Enter or Space comes here too: e.detail is 0, focus the first entry).
-      if (isOpen(sw)) close(sw); else open(sw, e.detail === 0 ? 'first' : null);
-    } else if (target.closest('.as-item')) close(sw); // the link is followed; a home link to the same page just closes the menu
-  };
-  const onKey = (e: KeyboardEvent): void => {
-    const sw = switcherOf(e.target);
-    if (!sw || e.ctrlKey || e.metaKey || e.altKey) return;
-    const { items } = parts(sw);
-    const target = e.target as Element;
-    if (target.closest('.as-btn')) {
-      if (e.key === 'ArrowDown') open(sw, 'first');
-      else if (e.key === 'ArrowUp') open(sw, 'last');
-      else if (e.key === 'Escape' && isOpen(sw)) close(sw);
-      else return;
-      e.preventDefault();
-      return;
-    }
-    const at = items.indexOf(target.closest<HTMLAnchorElement>('.as-item')!);
-    if (at < 0) return;
-    switch (e.key) {
-      case 'ArrowDown': items[(at + 1) % items.length]!.focus(); break;
-      case 'ArrowUp': items[(at - 1 + items.length) % items.length]!.focus(); break;
-      case 'Home': items[0]!.focus(); break;
-      case 'End': items.at(-1)!.focus(); break;
-      case 'Escape': close(sw, true); break;
-      case 'Tab': close(sw); return;
-      case ' ': items[at]!.click(); break;
-      default: return;
-    }
-    e.preventDefault();
-  };
-  // Leaving the switcher (a tap elsewhere, Tab from the logo) closes it.
-  const onFocusOut = (e: FocusEvent): void => {
-    const sw = switcherOf(e.target);
-    if (sw && e.relatedTarget && !sw.contains(e.relatedTarget as Node)) close(sw);
-  };
-  const onMoveWindow = (): void => { for (const sw of doc.querySelectorAll<HTMLElement>('[data-app-switcher]')) if (isOpen(sw)) place(sw); };
-
-  doc.addEventListener('click', onClick);
-  doc.addEventListener('keydown', onKey);
-  doc.addEventListener('focusout', onFocusOut);
-  win.addEventListener('scroll', onMoveWindow, { passive: true });
-  win.addEventListener('resize', onMoveWindow);
-  return () => {
-    doc.removeEventListener('click', onClick);
-    doc.removeEventListener('keydown', onKey);
-    doc.removeEventListener('focusout', onFocusOut);
-    win.removeEventListener('scroll', onMoveWindow);
-    win.removeEventListener('resize', onMoveWindow);
-  };
+  addSwitcherStyles(doc);
+  return bindMenus('[data-app-switcher]', doc);
 }
