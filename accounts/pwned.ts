@@ -23,7 +23,7 @@ export async function pwnedCount(password: string, fetcher: typeof fetch = fetch
   try {
     const res = await fetcher(PWNED_RANGE_URL + prefix, {
       headers: { 'Add-Padding': 'true', 'user-agent': 'descaps-common (descaps.ca accounts)' },
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     for (const line of (await res.text()).split('\n')) {

@@ -24,7 +24,7 @@ export const ICONS = [
   { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
   { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
   { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-  { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+  { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
 ];
 export const APPLE_TOUCH_ICON = '/icons/apple-touch-icon.png';
 
@@ -36,7 +36,7 @@ export const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 const here = new URL('./', import.meta.url);
 const pwaTexts = Object.fromEntries(LANGS.map(l => [l, JSON.parse(readFileSync(new URL(`../ui/pwaLocales/${l}.json`, here), 'utf8'))]));
-const path = p => p instanceof URL ? fileURLToPath(p) : p;
+const path = p => (p instanceof URL ? fileURLToPath(p) : p);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 /**
@@ -49,7 +49,7 @@ export function textsFromCatalogs(dir, { name, shortName, description }) {
   for (const lang of LANGS) {
     const file = join(path(dir), `${lang}.json`);
     const cat = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-    const pick = key => key === undefined ? undefined : (cat[key] ?? key);
+    const pick = key => (key === undefined ? undefined : (cat[key] ?? key));
     texts[lang] = { name: pick(name), short_name: pick(shortName ?? name), description: pick(description) };
   }
   return texts;
@@ -71,7 +71,7 @@ export function manifest(app, lang = DEFAULT_LANG) {
     orientation: 'any',
     theme_color: app.themeColor,
     background_color: app.backgroundColor,
-    icons: ICONS
+    icons: ICONS,
   };
 }
 
@@ -83,11 +83,16 @@ export function serviceWorker({ app, version, shell, offline = OFFLINE, fonts = 
 
 /** The page shown when a navigation fails and no shell is kept yet: self-contained, in the browser's language. */
 export function offlinePage(app) {
-  const texts = Object.fromEntries(LANGS.map(l => {
-    const name = (app.texts[l] || app.texts[DEFAULT_LANG]).name;
-    const p = pwaTexts[l];
-    return [l, { title: p['offlinePage.title'], text: p['offlinePage.text'].replace('{app}', name), retry: p['offlinePage.retry'], name }];
-  }));
+  const texts = Object.fromEntries(
+    LANGS.map(l => {
+      const name = (app.texts[l] || app.texts[DEFAULT_LANG]).name;
+      const p = pwaTexts[l];
+      return [
+        l,
+        { title: p['offlinePage.title'], text: p['offlinePage.text'].replace('{app}', name), retry: p['offlinePage.retry'], name },
+      ];
+    }),
+  );
   const en = texts[DEFAULT_LANG];
   return `<!DOCTYPE html>
 <html lang="${DEFAULT_LANG}">
@@ -147,7 +152,7 @@ export const REQUIRED_TAGS = [
   /<meta name="apple-mobile-web-app-capable" content="yes">/,
   /<meta name="mobile-web-app-capable" content="yes">/,
   /<meta name="apple-mobile-web-app-title" content="[^"]+">/,
-  /<meta name="theme-color" content="[^"]+">/
+  /<meta name="theme-color" content="[^"]+">/,
 ];
 
 /**
@@ -162,13 +167,15 @@ export function buildPwa(dist, app) {
   const html = readFileSync(join(dir, 'index.html'), 'utf8');
   const missing = REQUIRED_TAGS.filter(re => !re.test(html));
   if (missing.length) throw new Error(`index.html lacks the PWA tags: ${missing.map(String).join(', ')}`);
-  for (const icon of [...ICONS.map(i => i.src), APPLE_TOUCH_ICON]) if (!existsSync(join(dir, icon))) throw new Error(`${icon} is missing (scripts/pwa-icons.mjs)`);
+  for (const icon of [...ICONS.map(i => i.src), APPLE_TOUCH_ICON])
+    if (!existsSync(join(dir, icon))) throw new Error(`${icon} is missing (scripts/pwa-icons.mjs)`);
 
   writeFileSync(join(dir, 'manifest.webmanifest'), JSON.stringify(manifest(app, DEFAULT_LANG), null, 2) + '\n');
   for (const lang of LANGS) writeFileSync(join(dir, `manifest.${lang}.webmanifest`), JSON.stringify(manifest(app, lang), null, 2) + '\n');
   writeFileSync(join(dir, 'offline.html'), offlinePage(app));
 
-  const linked = [...html.matchAll(/\b(?:src|href)="(\/[^"/][^"]*)"/g)].map(m => m[1].replace(/&amp;/g, '&'))
+  const linked = [...html.matchAll(/\b(?:src|href)="(\/[^"/][^"]*)"/g)]
+    .map(m => m[1].replace(/&amp;/g, '&'))
     .filter(u => !u.startsWith('/api') && !/\.webmanifest$/.test(u));
   const asUrl = p => '/' + relative(dir, p).split(sep).join('/');
   const shell = [...new Set(['/', ...linked, ...files(join(dir, 'chunks')).map(asUrl), ...files(join(dir, 'icons')).map(asUrl), OFFLINE])];
@@ -177,20 +184,29 @@ export function buildPwa(dist, app) {
   const h = createHash('sha256');
   for (const url of shell) {
     const file = url === '/' ? 'index.html' : url === OFFLINE ? 'offline.html' : url.split('?')[0].slice(1);
-    h.update(url).update('\0').update(readFileSync(join(dir, file))).update('\0');
+    h.update(url)
+      .update('\0')
+      .update(readFileSync(join(dir, file)))
+      .update('\0');
   }
   const version = h.digest('hex').slice(0, 12);
   writeFileSync(join(dir, 'sw.js'), serviceWorker({ app: app.id, version, shell }));
 
   const manifests = ['/manifest.webmanifest', ...LANGS.map(l => `/manifest.${l}.webmanifest`)];
-  appendFileSync(join(dir, '_headers'), [
-    '',
-    '# Written by descaps-common\'s buildPwa: the service worker and the manifests are always revalidated.',
-    '/sw.js', '  Cache-Control: no-cache',
-    OFFLINE, '  Cache-Control: no-cache',
-    ...manifests.flatMap(m => [m, '  Cache-Control: no-cache', '  Content-Type: application/manifest+json']),
-    '/icons/*', '  Cache-Control: public, max-age=86400',
-    ''
-  ].join('\n'));
+  appendFileSync(
+    join(dir, '_headers'),
+    [
+      '',
+      "# Written by descaps-common's buildPwa: the service worker and the manifests are always revalidated.",
+      '/sw.js',
+      '  Cache-Control: no-cache',
+      OFFLINE,
+      '  Cache-Control: no-cache',
+      ...manifests.flatMap(m => [m, '  Cache-Control: no-cache', '  Content-Type: application/manifest+json']),
+      '/icons/*',
+      '  Cache-Control: public, max-age=86400',
+      '',
+    ].join('\n'),
+  );
   return { version, shell };
 }

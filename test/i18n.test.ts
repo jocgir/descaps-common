@@ -1,15 +1,36 @@
 // The i18n runtime: choosing a language, ICU messages, Intl formatting, catalog checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickLang, pageLang, pageChoice, choiceFromCookie, langFromAccept, langCookie, createI18n, formatDate, formatMoney, formatNumber, formatPercent, formatList, locale, langOf, isLang, isLangChoice, LANGS, LANG_NAMES, LANG_CHOICES, CHOICE_NAMES } from '../i18n/index.ts';
+import {
+  pickLang,
+  pageLang,
+  pageChoice,
+  choiceFromCookie,
+  langFromAccept,
+  langCookie,
+  createI18n,
+  formatDate,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  formatList,
+  locale,
+  langOf,
+  isLang,
+  isLangChoice,
+  LANGS,
+  LANG_NAMES,
+  LANG_CHOICES,
+  CHOICE_NAMES,
+} from '../i18n/index.ts';
 import { checkCatalogs } from '../i18n/check.ts';
 
 const req = (headers: Record<string, string>) => new Request('https://descaps.test/', { headers });
 
 test('pickLang: the lang cookie first, then Accept-Language, else English', () => {
   assert.equal(pickLang(req({})), 'en');
-  assert.equal(pickLang(req({}), 'ht'), 'ht', 'the account\'s choice');
-  assert.equal(pickLang(req({ Cookie: 'lang=ko', 'Accept-Language': 'fr' }), 'ht'), 'ko', 'this browser\'s choice first');
+  assert.equal(pickLang(req({}), 'ht'), 'ht', "the account's choice");
+  assert.equal(pickLang(req({ Cookie: 'lang=ko', 'Accept-Language': 'fr' }), 'ht'), 'ko', "this browser's choice first");
   assert.equal(pickLang(req({ 'Accept-Language': 'fr' }), 'ht'), 'ht', 'the account before the browser');
   assert.equal(pickLang(req({ 'Accept-Language': 'fr' }), 'xx'), 'fr');
   assert.equal(pickLang(req({ Cookie: 'lang=en' })), 'en');
@@ -38,13 +59,20 @@ test('langCookie: a year, for the whole domain when given', () => {
 });
 
 test('every language has a name and a locale', () => {
-  for (const l of LANGS) { assert.ok(LANG_NAMES[l]); assert.ok(locale(l)); }
+  for (const l of LANGS) {
+    assert.ok(LANG_NAMES[l]);
+    assert.ok(locale(l));
+  }
 });
 
 test('createI18n: ICU plurals, select, fallback to English then French, missing key', () => {
   const { t } = createI18n<'items' | 'who' | 'onlyFr'>({
-    fr: { items: '{n, plural, =0 {aucun article} one {# article} other {# articles}}', who: '{g, select, f {elle} other {il}}', onlyFr: 'seulement en français' },
-    en: { items: '{n, plural, =0 {no items} one {# item} other {# items}}', who: '{g, select, f {she} other {he}}' }
+    fr: {
+      items: '{n, plural, =0 {aucun article} one {# article} other {# articles}}',
+      who: '{g, select, f {elle} other {il}}',
+      onlyFr: 'seulement en français',
+    },
+    en: { items: '{n, plural, =0 {no items} one {# item} other {# items}}', who: '{g, select, f {she} other {he}}' },
   });
   assert.equal(t('fr', 'items', { n: 0 }), 'aucun article');
   assert.equal(t('fr', 'items', { n: 1 }), '1 article');

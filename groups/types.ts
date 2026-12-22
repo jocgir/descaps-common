@@ -5,7 +5,7 @@ export interface GroupRow {
   id: string;
   name: string;
   created: string;
-  created_by: string | null;   // the account of the group's owner (who created it)
+  created_by: string | null; // the account of the group's owner (who created it)
 }
 export interface MemberRow {
   id: string;
@@ -37,9 +37,9 @@ export interface MemberChange {
   email?: unknown;
   admin?: unknown;
   active?: unknown;
-  memory?: unknown;    // "in memory": a deceased person; they can no longer come back by mistake
-  parents?: unknown;   // ids of the responsible parents (for a child, who does not log in)
-  partner?: unknown;   // the partner's id, or null
+  memory?: unknown; // "in memory": a deceased person; they can no longer come back by mistake
+  parents?: unknown; // ids of the responsible parents (for a child, who does not log in)
+  partner?: unknown; // the partner's id, or null
 }
 export interface FamilyChange {
   id?: unknown;
@@ -51,9 +51,9 @@ export interface FamilyChange {
 export interface GroupView {
   id: string;
   name: string;
-  me: string;              // my member id
-  admin: boolean;          // I am a manager
-  owner: string | null;    // the owner's member id
+  me: string; // my member id
+  admin: boolean; // I am a manager
+  owner: string | null; // the owner's member id
   members: GroupMemberView[];
   families: { id: string; name: string; members: string[] }[];
 }
@@ -67,8 +67,8 @@ export interface GroupMemberView {
   partner: string | null;
   parents: string[];
   families: string[];
-  canLogin: boolean;       // an email or a linked account: the person logs in themselves
-  email?: string | null;   // managers only
+  canLogin: boolean; // an email or a linked account: the person logs in themselves
+  email?: string | null; // managers only
   lastSeen?: string | null;
   invited?: string | null;
   linked?: boolean;

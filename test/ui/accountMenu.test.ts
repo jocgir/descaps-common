@@ -24,7 +24,13 @@ test('the button shows the image, or a silhouette, and never the address', () =>
 });
 
 test('My account first, the app’s entries, Sign out last', () => {
-  const html = accountMenu({ lang: 'en', items: [{ label: 'Reminders', href: '#reminders', current: true }, { label: 'A <b>', action: 'x"y' }] });
+  const html = accountMenu({
+    lang: 'en',
+    items: [
+      { label: 'Reminders', href: '#reminders', current: true },
+      { label: 'A <b>', action: 'x"y' },
+    ],
+  });
   assert.match(html, /href="#account">My account</);
   assert.match(html, /href="#reminders" aria-current="page">Reminders</);
   assert.match(html, /data-account-action="x&#34;y">A &#60;b&#62;</);

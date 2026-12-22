@@ -73,9 +73,12 @@
   "scripts": {
     "prepare": "tsc -p tsconfig.build.json && tsc -p tsconfig.ui.build.json",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts test/ui/*.test.ts test/*.test.mjs",
-    "typecheck": "tsc -p . && tsc -p tsconfig.ui.json"
+    "typecheck": "tsc -p . && tsc -p tsconfig.ui.json",
+    "lint": "biome ci .",
+    "format": "biome check --write ."
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@cloudflare/workers-types": "^5.20261214.1",
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"

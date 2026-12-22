@@ -50,28 +50,39 @@ export interface SignInMenuOptions {
 }
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4.2-6 7.5-6s6.3 2 7.5 6"/></svg>';
+const PERSON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4.2-6 7.5-6s6.3 2 7.5 6"/></svg>';
 let count = 0;
 
 function menu(lang: LangChoice, image: string | null | undefined, line: string | null | undefined, entries: string): string {
-  const id = `am${++count}`, label = esc(ACCOUNT_MENU_TEXT[langOf(lang)].label);
-  return `<div class="am" data-account-menu data-align="end" lang="${locale(lang)}">`
-    + `<button type="button" class="am-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}" aria-label="${label}" title="${label}">`
-    + `${image ? `<img class="am-img" src="${esc(image)}" alt="">` : ''}${PERSON}</button>`
-    + `<div role="menu" id="${id}" class="as-menu" aria-label="${label}" hidden>`
-    + `${line ? `<p role="presentation" class="am-line">${esc(line)}</p>` : ''}${entries}</div></div>`;
+  const id = `am${++count}`,
+    label = esc(ACCOUNT_MENU_TEXT[langOf(lang)].label);
+  return (
+    `<div class="am" data-account-menu data-align="end" lang="${locale(lang)}">` +
+    `<button type="button" class="am-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}" aria-label="${label}" title="${label}">` +
+    `${image ? `<img class="am-img" src="${esc(image)}" alt="">` : ''}${PERSON}</button>` +
+    `<div role="menu" id="${id}" class="as-menu" aria-label="${label}" hidden>` +
+    `${line ? `<p role="presentation" class="am-line">${esc(line)}</p>` : ''}${entries}</div></div>`
+  );
 }
 function entry(item: AccountMenuItem): string {
   const rest = `${item.current ? ' aria-current="page"' : ''}>${esc(item.label)}`;
-  return 'href' in item ? `<a role="menuitem" tabindex="-1" class="as-item" href="${esc(item.href)}"${rest}</a>`
+  return 'href' in item
+    ? `<a role="menuitem" tabindex="-1" class="as-item" href="${esc(item.href)}"${rest}</a>`
     : `<button type="button" role="menuitem" tabindex="-1" class="as-item" data-account-action="${esc(item.action)}"${rest}</button>`;
 }
 
 /** The menu of someone signed in. « Sign out » has data-signout: the app listens for a click on it. */
 export function accountMenu({ lang, image, email, account = { href: '#account' }, items = [] }: AccountMenuOptions): string {
   const t = ACCOUNT_MENU_TEXT[langOf(lang)];
-  return menu(lang, image, email, entry({ ...account, label: t.account }) + items.map(entry).join('')
-    + `<button type="button" role="menuitem" tabindex="-1" class="as-item am-out" data-signout>${esc(t.signOut)}</button>`);
+  return menu(
+    lang,
+    image,
+    email,
+    entry({ ...account, label: t.account }) +
+      items.map(entry).join('') +
+      `<button type="button" role="menuitem" tabindex="-1" class="as-item am-out" data-signout>${esc(t.signOut)}</button>`,
+  );
 }
 /** The same button for someone signed out, in an app that works without an account: why sign in, and « Sign in ». */
 export function signInMenu({ lang, href, note }: SignInMenuOptions): string {
@@ -104,8 +115,13 @@ export function bindAccountMenus(doc: Document = document): () => void {
     doc.adoptedStyleSheets = [sheet, ...doc.adoptedStyleSheets];
   }
   // An image that does not load (offline, removed) leaves the silhouette.
-  const onError = (e: Event): void => { if (e.target instanceof Element && e.target.matches('.am-img')) e.target.remove(); };
+  const onError = (e: Event): void => {
+    if (e.target instanceof Element && e.target.matches('.am-img')) e.target.remove();
+  };
   doc.addEventListener('error', onError, true);
   const unbind = bindMenus('[data-account-menu]', doc);
-  return () => { doc.removeEventListener('error', onError, true); unbind(); };
+  return () => {
+    doc.removeEventListener('error', onError, true);
+    unbind();
+  };
 }

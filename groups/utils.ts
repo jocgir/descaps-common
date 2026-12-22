@@ -17,25 +17,40 @@ export class Refusal extends Error {
     this.params = params;
   }
   /** The message in a language (French fallback). */
-  text(lang: Lang = DEFAULT_LANG): string { return message(this.key, this.params, lang); }
+  text(lang: Lang = DEFAULT_LANG): string {
+    return message(this.key, this.params, lang);
+  }
 }
-export function refuse(status: number, key: MessageKey, params?: Params): never { throw new Refusal(status, key, params); }
+export function refuse(status: number, key: MessageKey, params?: Params): never {
+  throw new Refusal(status, key, params);
+}
 
 export const now = (): string => new Date().toISOString();
 export const rid = (n = 12): string => {
   const b = crypto.getRandomValues(new Uint8Array(n));
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(String.fromCharCode(...b))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 };
 export const clip = (s: unknown, n: number): string | null => (s == null ? null : String(s).trim().slice(0, n)) || null;
-export const normEmail = (e: unknown): string => String(e || '').trim().toLowerCase();
+export const normEmail = (e: unknown): string =>
+  String(e || '')
+    .trim()
+    .toLowerCase();
 export const validEmail = (e: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
 /** "?,?,?" for an SQL list. */
 export const placeholders = (n: number): string => Array(n).fill('?').join(',');
 
 /** The dish categories of a new group (message key, emoji): it is ready for Potluck, wherever it was created. */
 export const DEFAULT_CATEGORIES: [MessageKey, string][] = [
-  ['category.starters', '🥗'], ['category.mains', '🍲'], ['category.sides', '🥔'], ['category.salads', '🥬'],
-  ['category.desserts', '🍰'], ['category.drinks', '🥤'], ['category.other', '🧺']
+  ['category.starters', '🥗'],
+  ['category.mains', '🍲'],
+  ['category.sides', '🥔'],
+  ['category.salads', '🥬'],
+  ['category.desserts', '🍰'],
+  ['category.drinks', '🥤'],
+  ['category.other', '🧺'],
 ];
 /** The default categories as stored for a new group: [name, emoji] in a language. */
 export const defaultCategories = (lang: Lang = DEFAULT_LANG): [string, string][] =>

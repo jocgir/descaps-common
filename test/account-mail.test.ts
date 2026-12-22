@@ -12,7 +12,10 @@ test('the script prints the saved key, encrypted under ACCOUNTS_SECRET', async (
   const sql = run({ ACCOUNTS_SECRET: 'test-secret', RESEND_KEY: 're_0123456789abcdef', MAIL_FROM: 'descaps <comptes@descaps.ca>' });
   const m = sql.match(/VALUES \('accounts\.mail','([^']+)'/);
   assert.ok(m, sql);
-  assert.deepEqual(JSON.parse(await decryptText('test-secret', m[1])), { key: 're_0123456789abcdef', from: 'descaps <comptes@descaps.ca>' });
+  assert.deepEqual(JSON.parse(await decryptText('test-secret', m[1])), {
+    key: 're_0123456789abcdef',
+    from: 'descaps <comptes@descaps.ca>',
+  });
   assert.match(sql, /ON CONFLICT\(key\) DO UPDATE/);
 });
 

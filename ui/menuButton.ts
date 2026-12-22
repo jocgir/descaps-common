@@ -12,9 +12,12 @@ const isOpen = (box: Element): boolean => !parts(box).menu.hidden;
  *  or its end (data-align="end"), inside the window. */
 function place(box: HTMLElement): void {
   const { button, menu } = parts(box);
-  const r = button.getBoundingClientRect(), gap = 6, margin = 8;
+  const r = button.getBoundingClientRect(),
+    gap = 6,
+    margin = 8;
   const win = box.ownerDocument.defaultView!;
-  const below = win.innerHeight - r.bottom - gap - margin, above = r.top - gap - margin;
+  const below = win.innerHeight - r.bottom - gap - margin,
+    above = r.top - gap - margin;
   const up = below < 220 && above > below;
   menu.style.maxHeight = `${Math.min(win.innerHeight * 0.8, up ? above : below)}px`;
   menu.style.top = up ? '' : `${r.bottom + gap}px`;
@@ -54,7 +57,8 @@ export function bindMenus(root: string, doc: Document = document): () => void {
     const target = e.target as Element;
     if (target.closest('[aria-haspopup=menu]')) {
       // A tap opens without moving the focus (a keyboard's Enter or Space comes here too: e.detail is 0, focus the first entry).
-      if (isOpen(box)) close(box); else open(box, e.detail === 0 ? 'first' : null);
+      if (isOpen(box)) close(box);
+      else open(box, e.detail === 0 ? 'first' : null);
     } else if (target.closest('[role=menuitem]')) close(box); // the link is followed; a home link to the same page just closes the menu
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -73,14 +77,29 @@ export function bindMenus(root: string, doc: Document = document): () => void {
     const at = items.indexOf(target.closest<HTMLElement>('[role=menuitem]')!);
     if (at < 0) return;
     switch (e.key) {
-      case 'ArrowDown': items[(at + 1) % items.length]!.focus(); break;
-      case 'ArrowUp': items[(at - 1 + items.length) % items.length]!.focus(); break;
-      case 'Home': items[0]!.focus(); break;
-      case 'End': items.at(-1)!.focus(); break;
-      case 'Escape': close(box, true); break;
-      case 'Tab': close(box); return;
-      case ' ': items[at]!.click(); break;
-      default: return;
+      case 'ArrowDown':
+        items[(at + 1) % items.length]!.focus();
+        break;
+      case 'ArrowUp':
+        items[(at - 1 + items.length) % items.length]!.focus();
+        break;
+      case 'Home':
+        items[0]!.focus();
+        break;
+      case 'End':
+        items.at(-1)!.focus();
+        break;
+      case 'Escape':
+        close(box, true);
+        break;
+      case 'Tab':
+        close(box);
+        return;
+      case ' ':
+        items[at]!.click();
+        break;
+      default:
+        return;
     }
     e.preventDefault();
   };
@@ -89,7 +108,9 @@ export function bindMenus(root: string, doc: Document = document): () => void {
     const box = menuOf(e.target);
     if (box && e.relatedTarget && !box.contains(e.relatedTarget as Node)) close(box);
   };
-  const onMoveWindow = (): void => { for (const box of doc.querySelectorAll<HTMLElement>(root)) if (isOpen(box)) place(box); };
+  const onMoveWindow = (): void => {
+    for (const box of doc.querySelectorAll<HTMLElement>(root)) if (isOpen(box)) place(box);
+  };
 
   doc.addEventListener('click', onClick);
   doc.addEventListener('keydown', onKey);

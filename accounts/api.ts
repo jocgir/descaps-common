@@ -61,37 +61,65 @@ export async function accountPageView(cfg: AccountsConfig, accountId: string, ap
     accountEmails(cfg.db, accountId),
     accountImages(cfg.db, accountId, app, imageBase),
     needsEmail(cfg.db, accountId),
-    cfg.db.prepare('SELECT lang FROM accounts WHERE id=?').bind(accountId).first<{ lang: string | null }>()
+    cfg.db.prepare('SELECT lang FROM accounts WHERE id=?').bind(accountId).first<{ lang: string | null }>(),
   ]);
   return {
-    ...e, ...images, needsEmail: need, lang: isLang(row?.lang) ? row.lang : null, app,
-    maxImages: MAX_IMAGES, passwordMin: PASSWORD_MIN, passwordMax: PASSWORD_MAX
+    ...e,
+    ...images,
+    needsEmail: need,
+    lang: isLang(row?.lang) ? row.lang : null,
+    app,
+    maxImages: MAX_IMAGES,
+    passwordMin: PASSWORD_MIN,
+    passwordMax: PASSWORD_MAX,
   };
 }
 
 /** Handles a request of « My account », or returns null when the path and method are none of its routes. */
 export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountApiOptions): Promise<Response | null> {
-  const path = o.path.replace(/\/+$/, ''), method = req.method.toUpperCase();
+  const path = o.path.replace(/\/+$/, ''),
+    method = req.method.toUpperCase();
   const image = /^\/images\/([^/]+)$/.exec(path);
   if (image && method === 'GET') {
     let id = '';
-    try { id = decodeURIComponent(image[1]); } catch { /* a malformed id is no image */ }
+    try {
+      id = decodeURIComponent(image[1]);
+    } catch {
+      /* a malformed id is no image */
+    }
     return serveImage(cfg.db, id);
   }
 
-  const routes = ['', '/emails', '/emails/confirm', '/emails/primary', '/emails/remove', '/password', '/lang', '/images',
-    '/images/default', '/images/here', '/images/remove', '/signout-everywhere'];
+  const routes = [
+    '',
+    '/emails',
+    '/emails/confirm',
+    '/emails/primary',
+    '/emails/remove',
+    '/password',
+    '/lang',
+    '/images',
+    '/images/default',
+    '/images/here',
+    '/images/remove',
+    '/signout-everywhere',
+  ];
   if (!routes.includes(path) || (path === '' ? method !== 'GET' : method !== 'POST' && method !== 'PUT')) return null;
   if (path === '/signout-everywhere') return signOutEverywhere(cfg.db, req, o.domain);
 
-  const a = o.account ?? await sessionAccount(cfg.db, req);
+  const a = o.account ?? (await sessionAccount(cfg.db, req));
   if (!a) return refuse(401, 'account.signInRequired');
-  const view = async (extra: object = {}): Promise<Response> => json({ ...(await accountPageView(cfg, a.id, o.app, o.imageBase)), ...extra });
+  const view = async (extra: object = {}): Promise<Response> =>
+    json({ ...(await accountPageView(cfg, a.id, o.app, o.imageBase)), ...extra });
   if (path === '') return view();
 
   let b = o.body;
   if (!b) {
-    try { b = await req.json() as Record<string, unknown>; } catch { b = {}; }
+    try {
+      b = (await req.json()) as Record<string, unknown>;
+    } catch {
+      b = {};
+    }
     if (!b || typeof b !== 'object' || Array.isArray(b)) b = {};
   }
   const ip = o.ip !== undefined ? o.ip : req.headers.get('cf-connecting-ip');
@@ -101,18 +129,34 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
       const { devCode } = await o.sendCode('add', r.email, r.code);
       return view(devCode ? { devCode } : {});
     }
-    case '/emails/confirm': await finishAddEmail(cfg, a.id, { email: b.email, code: b.code }); break;
-    case '/emails/primary': await makePrimary(cfg.db, a.id, b.email); break;
-    case '/emails/remove': await removeEmail(cfg.db, a.id, b.email); break;
-    case '/password': await setPassword(cfg, a.id, { current: b.current, password: b.password }, a.hash); break;
+    case '/emails/confirm':
+      await finishAddEmail(cfg, a.id, { email: b.email, code: b.code });
+      break;
+    case '/emails/primary':
+      await makePrimary(cfg.db, a.id, b.email);
+      break;
+    case '/emails/remove':
+      await removeEmail(cfg.db, a.id, b.email);
+      break;
+    case '/password':
+      await setPassword(cfg, a.id, { current: b.current, password: b.password }, a.hash);
+      break;
     case '/lang':
       if (b.lang != null && !isLang(b.lang)) refuse(400, 'account.langInvalid');
       await setAccountLang(cfg.db, a.id, (b.lang as Lang | null) ?? null);
       break;
-    case '/images': await addImage(cfg.db, a.id, b.data); break;
-    case '/images/default': await setDefaultImage(cfg.db, a.id, b.id); break;
-    case '/images/here': await chooseAppImage(cfg.db, a.id, o.app, b.id); break;
-    case '/images/remove': await removeImage(cfg.db, a.id, b.id); break;
+    case '/images':
+      await addImage(cfg.db, a.id, b.data);
+      break;
+    case '/images/default':
+      await setDefaultImage(cfg.db, a.id, b.id);
+      break;
+    case '/images/here':
+      await chooseAppImage(cfg.db, a.id, o.app, b.id);
+      break;
+    case '/images/remove':
+      await removeImage(cfg.db, a.id, b.id);
+      break;
   }
   return view();
 }

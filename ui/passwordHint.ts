@@ -21,7 +21,8 @@ export function passwordHintText(password: string, lang: LangChoice, emails: rea
   // Nothing typed: the field's own hint already gives the minimum, so the meter stays quiet.
   if (!password) return { step: -1, text: '' };
   const { score, problem } = passwordStrength(password, emails);
-  if (problem === 'short') return { step: Math.min(score, 1), text: accountText(lang, 'hint.short', { n: PASSWORD_MIN - [...password].length }) };
+  if (problem === 'short')
+    return { step: Math.min(score, 1), text: accountText(lang, 'hint.short', { n: PASSWORD_MIN - [...password].length }) };
   if (problem === 'obvious') return { step: 0, text: accountText(lang, 'hint.obvious') };
   if (problem === 'long') return { step: 0, text: accountText(lang, 'hint.long') };
   return { step: score, text: accountText(lang, `hint.score${score}`) };
@@ -38,7 +39,8 @@ export function bindPasswordHint(input: HTMLInputElement, o: PasswordHintOptions
   box.id = (input.id || 'pw') + '-hint';
   box.setAttribute('aria-live', 'polite');
   box.innerHTML = '<span class="ap-bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="ap-meter-text"></span>';
-  if (o.container) o.container.replaceChildren(box); else input.insertAdjacentElement('afterend', box);
+  if (o.container) o.container.replaceChildren(box);
+  else input.insertAdjacentElement('afterend', box);
   input.minLength = PASSWORD_MIN;
   input.maxLength = 200;
   input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), box.id].filter(Boolean).join(' '));
@@ -50,5 +52,8 @@ export function bindPasswordHint(input: HTMLInputElement, o: PasswordHintOptions
   input.addEventListener('input', update);
   loadAccountTexts(o.lang).then(update, update);
   update();
-  return () => { input.removeEventListener('input', update); box.remove(); };
+  return () => {
+    input.removeEventListener('input', update);
+    box.remove();
+  };
 }

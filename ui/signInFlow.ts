@@ -9,14 +9,23 @@
 import type { CodeSent, SignedIn, SignInStart } from '../accounts/pageTypes.ts';
 
 export type SignInStep =
-  | { kind: 'email' }
-  | { kind: 'password' }
-  | { kind: 'code'; known: boolean; devCode?: string }
-  | { kind: 'reset'; devCode?: string };
+  { kind: 'email' } | { kind: 'password' } | { kind: 'code'; known: boolean; devCode?: string } | { kind: 'reset'; devCode?: string };
 
 /** The routes of the sign-in API (relative to its base, or absolute when they start with '/'). */
-export interface SignInRoutes { start: string; code: string; password: string; reset: string; resetFinish: string }
-export const DEFAULT_SIGN_IN_ROUTES: SignInRoutes = { start: 'start', code: 'code', password: 'password', reset: 'reset', resetFinish: 'reset/finish' };
+export interface SignInRoutes {
+  start: string;
+  code: string;
+  password: string;
+  reset: string;
+  resetFinish: string;
+}
+export const DEFAULT_SIGN_IN_ROUTES: SignInRoutes = {
+  start: 'start',
+  code: 'code',
+  password: 'password',
+  reset: 'reset',
+  resetFinish: 'reset/finish',
+};
 
 export type SignInRequest = <T>(method: 'POST', url: string, body: unknown) => Promise<T>;
 
@@ -34,11 +43,15 @@ export class SignInFlow {
 
   constructor(api: string, request: SignInRequest, routes: Partial<SignInRoutes> = {}, now: () => number = Date.now) {
     const all = { ...DEFAULT_SIGN_IN_ROUTES, ...routes };
-    this.url = r => all[r].startsWith('/') ? all[r] : `${api.replace(/\/$/, '')}/${all[r]}`;
+    this.url = r => (all[r].startsWith('/') ? all[r] : `${api.replace(/\/$/, '')}/${all[r]}`);
     this.request = request;
     this.now = now;
   }
-  private go(step: SignInStep): SignInStep { this.step = step; this.at = this.now(); return step; }
+  private go(step: SignInStep): SignInStep {
+    this.step = step;
+    this.at = this.now();
+    return step;
+  }
 
   /** A new visit (resume = false) starts at the address, keeping it; a redraw keeps the step unless it is too old. */
   visit(resume: boolean): SignInStep {
@@ -53,16 +66,22 @@ export class SignInFlow {
     return this.go(r.method === 'password' ? { kind: 'password' } : { kind: 'code', known: r.known, devCode: r.devCode });
   }
   /** Another code (or the password step, if one was set meanwhile). */
-  resend(): Promise<SignInStep> { return this.start(this.email); }
+  resend(): Promise<SignInStep> {
+    return this.start(this.email);
+  }
   /** Back to the address, which stays to be changed. */
-  other(): SignInStep { return this.go({ kind: 'email' }); }
+  other(): SignInStep {
+    return this.go({ kind: 'email' });
+  }
   /** Signs in with the password. */
   async password(password: string): Promise<SignedIn> {
     return this.signedIn(await this.request<SignedIn>('POST', this.url('password'), { email: this.email, password }));
   }
   /** Signs in with the code (a new account: with its password, if one was chosen). */
   async code(code: string, password?: string): Promise<SignedIn> {
-    return this.signedIn(await this.request<SignedIn>('POST', this.url('code'), { email: this.email, code, ...(password ? { password } : {}) }));
+    return this.signedIn(
+      await this.request<SignedIn>('POST', this.url('code'), { email: this.email, code, ...(password ? { password } : {}) }),
+    );
   }
   /** « Forgot password »: a reset code is sent. */
   async forgot(): Promise<SignInStep> {
