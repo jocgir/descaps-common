@@ -15,11 +15,20 @@ import { sha256 } from './crypto.ts';
 export const MINE = `((m.email IS NOT NULL AND m.email IN (SELECT e.email FROM account_emails e WHERE e.account_id=?1))
   OR (m.account_id=?1 AND (m.email IS NULL OR NOT EXISTS (SELECT 1 FROM account_emails e WHERE e.account_id=?1))))`;
 
-export interface MemberOfAccount { id: string; group_id: string; name: string; is_admin: number }
+export interface MemberOfAccount {
+  id: string;
+  group_id: string;
+  name: string;
+  is_admin: number;
+}
 /** The account's active members, in every group. */
 export async function accountMembers(db: D1Database, accountId: string): Promise<MemberOfAccount[]> {
-  return (await db.prepare(`SELECT m.id, m.group_id, m.name, m.is_admin FROM members m WHERE m.active=1 AND ${MINE}`).bind(accountId)
-    .all<MemberOfAccount>()).results;
+  return (
+    await db
+      .prepare(`SELECT m.id, m.group_id, m.name, m.is_admin FROM members m WHERE m.active=1 AND ${MINE}`)
+      .bind(accountId)
+      .all<MemberOfAccount>()
+  ).results;
 }
 /** The ids of the account's groups. */
 export async function accountGroupIds(db: D1Database, accountId: string | null | undefined): Promise<string[]> {
@@ -36,12 +45,22 @@ export async function needsEmail(db: D1Database, accountId: string): Promise<boo
 export const INVITE_SALT = 'lien:';
 export const inviteHash = (t: string): Promise<string> => sha256(INVITE_SALT + t);
 
-export interface Invitation { group: string; groupName: string; member: string; name: string; email: string | null }
+export interface Invitation {
+  group: string;
+  groupName: string;
+  member: string;
+  name: string;
+  email: string | null;
+}
 /** What a personal link invites to (an active member whose link is not used yet), or null. Shown before signing in. */
 export async function invitation(db: D1Database, t: unknown): Promise<Invitation | null> {
   if (typeof t !== 'string' || !t) return null;
-  const r = await db.prepare('SELECT m.id, m.name, m.email, m.group_id, g.name gname FROM members m JOIN groups g ON g.id=m.group_id WHERE m.link_hash=? AND m.active=1')
-    .bind(await inviteHash(t)).first<{ id: string; name: string; email: string | null; group_id: string; gname: string }>();
+  const r = await db
+    .prepare(
+      'SELECT m.id, m.name, m.email, m.group_id, g.name gname FROM members m JOIN groups g ON g.id=m.group_id WHERE m.link_hash=? AND m.active=1',
+    )
+    .bind(await inviteHash(t))
+    .first<{ id: string; name: string; email: string | null; group_id: string; gname: string }>();
   return r ? { group: r.group_id, groupName: r.gname, member: r.id, name: r.name, email: r.email } : null;
 }
 /**
@@ -52,11 +71,24 @@ export async function invitation(db: D1Database, t: unknown): Promise<Invitation
 export async function acceptInvitation(db: D1Database, accountId: string, t: unknown, chosen?: unknown): Promise<{ group: string }> {
   const inv = await invitation(db, t);
   if (!inv) return refuse(404, 'account.inviteUsed');
-  const mine = (await db.prepare('SELECT e.email, (e.email=a.email) is_primary FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE e.account_id=?')
-    .bind(accountId).all<{ email: string; is_primary: number }>()).results;
+  const mine = (
+    await db
+      .prepare(
+        'SELECT e.email, (e.email=a.email) is_primary FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE e.account_id=?',
+      )
+      .bind(accountId)
+      .all<{ email: string; is_primary: number }>()
+  ).results;
   if (!mine.length) refuse(403, 'account.confirmedEmailRequired');
-  const email = mine.find(e => e.email === chosen)?.email ?? mine.find(e => e.email === inv.email)?.email ?? mine.find(e => e.is_primary)?.email ?? mine[0].email;
-  const other = await db.prepare('SELECT name FROM members WHERE group_id=? AND email=? AND id<>?').bind(inv.group, email, inv.member).first<{ name: string }>();
+  const email =
+    mine.find(e => e.email === chosen)?.email ??
+    mine.find(e => e.email === inv.email)?.email ??
+    mine.find(e => e.is_primary)?.email ??
+    mine[0].email;
+  const other = await db
+    .prepare('SELECT name FROM members WHERE group_id=? AND email=? AND id<>?')
+    .bind(inv.group, email, inv.member)
+    .first<{ name: string }>();
   if (other) refuse(409, 'member.emailTaken', { name: other.name });
   await db.prepare('UPDATE members SET email=?, link_hash=NULL, last_seen=? WHERE id=?').bind(email, now(), inv.member).run();
   return { group: inv.group };

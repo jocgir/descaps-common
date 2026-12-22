@@ -9,21 +9,57 @@
 import vm from 'node:vm';
 
 class FakeCache {
-  constructor(log, origin) { this.entries = new Map(); this.log = log; this.origin = origin; }
-  key(req) { return new URL(typeof req === 'string' ? req : req.url, this.origin).href; }
-  async match(req) { const r = this.entries.get(this.key(req)); return r ? r.clone() : undefined; }
-  async put(req, res) { const k = this.key(req); this.log.push(k); this.entries.set(k, res.clone()); }
-  async delete(req) { return this.entries.delete(this.key(req)); }
-  async keys() { return [...this.entries.keys()].map(k => new Request(k)); }
+  constructor(log, origin) {
+    this.entries = new Map();
+    this.log = log;
+    this.origin = origin;
+  }
+  key(req) {
+    return new URL(typeof req === 'string' ? req : req.url, this.origin).href;
+  }
+  async match(req) {
+    const r = this.entries.get(this.key(req));
+    return r ? r.clone() : undefined;
+  }
+  async put(req, res) {
+    const k = this.key(req);
+    this.log.push(k);
+    this.entries.set(k, res.clone());
+  }
+  async delete(req) {
+    return this.entries.delete(this.key(req));
+  }
+  async keys() {
+    return [...this.entries.keys()].map(k => new Request(k));
+  }
 }
 
 class FakeCacheStorage {
-  constructor(origin) { this.map = new Map(); this.puts = []; this.origin = origin; }
-  async open(name) { if (!this.map.has(name)) this.map.set(name, new FakeCache(this.puts, this.origin)); return this.map.get(name); }
-  async keys() { return [...this.map.keys()]; }
-  async delete(name) { return this.map.delete(name); }
-  async has(name) { return this.map.has(name); }
-  async match(req) { for (const c of this.map.values()) { const r = await c.match(req); if (r) return r; } return undefined; }
+  constructor(origin) {
+    this.map = new Map();
+    this.puts = [];
+    this.origin = origin;
+  }
+  async open(name) {
+    if (!this.map.has(name)) this.map.set(name, new FakeCache(this.puts, this.origin));
+    return this.map.get(name);
+  }
+  async keys() {
+    return [...this.map.keys()];
+  }
+  async delete(name) {
+    return this.map.delete(name);
+  }
+  async has(name) {
+    return this.map.has(name);
+  }
+  async match(req) {
+    for (const c of this.map.values()) {
+      const r = await c.match(req);
+      if (r) return r;
+    }
+    return undefined;
+  }
 }
 
 /**
@@ -34,21 +70,41 @@ export function loadServiceWorker(source, { origin = 'https://app.descaps.test',
   const listeners = {};
   const requests = [];
   const caches = new FakeCacheStorage(origin);
-  let skipped = false, claimed = false;
+  let skipped = false,
+    claimed = false;
   const network = net || (req => new Response(`body of ${req.url}`, { status: 200, headers: { 'Content-Type': 'text/plain' } }));
   const self = {
     location: new URL('/sw.js', origin),
-    addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
-    skipWaiting: async () => { skipped = true; },
-    clients: { claim: async () => { claimed = true; } }
+    addEventListener: (type, fn) => {
+      (listeners[type] ||= []).push(fn);
+    },
+    skipWaiting: async () => {
+      skipped = true;
+    },
+    clients: {
+      claim: async () => {
+        claimed = true;
+      },
+    },
   };
   const context = vm.createContext({
-    self, caches, URL, Request, Response, Headers, Promise, Set, Map, JSON, Error, console,
+    self,
+    caches,
+    URL,
+    Request,
+    Response,
+    Headers,
+    Promise,
+    Set,
+    Map,
+    JSON,
+    Error,
+    console,
     fetch: async (input, init) => {
       const req = input instanceof Request ? input : new Request(new URL(input, origin), init);
       requests.push(req);
       return network(req);
-    }
+    },
   });
   vm.runInContext(source, context, { filename: 'sw.js' });
 
@@ -65,11 +121,18 @@ export function loadServiceWorker(source, { origin = 'https://app.descaps.test',
   };
 
   return {
-    caches, requests,
+    caches,
+    requests,
     /** Every absolute URL put in any cache, in order. */
-    get puts() { return caches.puts; },
-    get skipped() { return skipped; },
-    get claimed() { return claimed; },
+    get puts() {
+      return caches.puts;
+    },
+    get skipped() {
+      return skipped;
+    },
+    get claimed() {
+      return claimed;
+    },
     install: () => dispatch('install'),
     activate: () => dispatch('activate'),
     message: data => dispatch('message', { data }),
@@ -80,15 +143,17 @@ export function loadServiceWorker(source, { origin = 'https://app.descaps.test',
     async fetch(input, init = {}) {
       const { mode, ...rest } = init;
       const request = input instanceof Request ? input : new Request(new URL(input, origin), rest);
-      const proxy = new Proxy(request, { get: (t, k) => k === 'mode' && mode ? mode : (typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
+      const proxy = new Proxy(request, { get: (t, k) => (k === 'mode' && mode ? mode : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) });
       let responded = null;
       const { event, done } = extendable();
       event.request = proxy;
-      event.respondWith = p => { responded = Promise.resolve(p); };
+      event.respondWith = p => {
+        responded = Promise.resolve(p);
+      };
       for (const fn of listeners.fetch || []) fn(event);
       const response = responded ? await responded : undefined;
       await done();
       return { handled: !!responded, response };
-    }
+    },
   };
 }

@@ -18,15 +18,27 @@ export function checkCatalogs(catalogs: Partial<Record<string, Record<string, st
   const problems: string[] = [];
   const fr = catalogs.fr || {};
   const argsOf = (lang: string, key: string, text: string): string | null => {
-    try { return [...args(parse(text))].sort().join(','); } catch (e) { problems.push(`${lang}: ${key} is not valid ICU (${(e as Error).message})`); return null; }
+    try {
+      return [...args(parse(text))].sort().join(',');
+    } catch (e) {
+      problems.push(`${lang}: ${key} is not valid ICU (${(e as Error).message})`);
+      return null;
+    }
   };
   for (const lang of LANGS) {
     const cat = catalogs[lang];
-    if (!cat) { problems.push(`${lang}: no catalog`); continue; }
+    if (!cat) {
+      problems.push(`${lang}: no catalog`);
+      continue;
+    }
     for (const key of Object.keys(fr)) {
-      if (!(key in cat)) { problems.push(`${lang}: missing ${key}`); continue; }
+      if (!(key in cat)) {
+        problems.push(`${lang}: missing ${key}`);
+        continue;
+      }
       if (!cat[key].trim()) problems.push(`${lang}: ${key} is empty`);
-      const want = argsOf('fr', key, fr[key]), got = argsOf(lang, key, cat[key]);
+      const want = argsOf('fr', key, fr[key]),
+        got = argsOf(lang, key, cat[key]);
       if (want !== null && got !== null && want !== got) problems.push(`${lang}: ${key} has arguments {${got}}, French has {${want}}`);
     }
     for (const key of Object.keys(cat)) if (!(key in fr)) problems.push(`${lang}: ${key} is not in French`);

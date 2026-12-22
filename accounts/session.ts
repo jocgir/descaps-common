@@ -16,7 +16,12 @@ export function sessionTokens(req: Request): string[] {
   for (const part of (req.headers.get('cookie') || '').split(';')) {
     const i = part.indexOf('=');
     if (i > 0 && part.slice(0, i).trim() === SESSION_COOKIE) {
-      try { const v = decodeURIComponent(part.slice(i + 1).trim()); if (v) out.push(v); } catch { /* a malformed value is no session */ }
+      try {
+        const v = decodeURIComponent(part.slice(i + 1).trim());
+        if (v) out.push(v);
+      } catch {
+        /* a malformed value is no session */
+      }
     }
   }
   return out;
@@ -40,13 +45,18 @@ export interface SessionAccount {
 export async function sessionAccount(db: D1Database, req: Request): Promise<SessionAccount | null> {
   for (const t of sessionTokens(req)) {
     const hash = await sha256(t);
-    const s = await db.prepare('SELECT account_id, seen FROM sessions WHERE hash=?').bind(hash).first<{ account_id: string; seen: string }>();
+    const s = await db
+      .prepare('SELECT account_id, seen FROM sessions WHERE hash=?')
+      .bind(hash)
+      .first<{ account_id: string; seen: string }>();
     if (!s) continue;
     if (Date.parse(s.seen) < Date.now() - SESSION_DAYS * DAY) {
       await db.prepare('DELETE FROM sessions WHERE hash=?').bind(hash).run();
       continue;
     }
-    const a = await db.prepare('SELECT id, email, lang, pw_hash FROM accounts WHERE id=?').bind(s.account_id)
+    const a = await db
+      .prepare('SELECT id, email, lang, pw_hash FROM accounts WHERE id=?')
+      .bind(s.account_id)
       .first<{ id: string; email: string | null; lang: string | null; pw_hash: string | null }>();
     if (!a) continue;
     const refresh = Date.parse(s.seen) < Date.now() - DAY;
@@ -58,11 +68,13 @@ export async function sessionAccount(db: D1Database, req: Request): Promise<Sess
 
 /** A new session for an account: the statement to run (alone or in a batch) and the token for the cookie. */
 export async function openSession(db: D1Database, req: Request, accountId: string): Promise<{ stmt: D1PreparedStatement; token: string }> {
-  const t = newToken(32), at = new Date().toISOString();
+  const t = newToken(32),
+    at = new Date().toISOString();
   return {
     token: t,
-    stmt: db.prepare('INSERT INTO sessions (hash,account_id,created,seen,agent) VALUES (?,?,?,?,?)')
-      .bind(await sha256(t), accountId, at, at, (req.headers.get('user-agent') || '').slice(0, 200) || null)
+    stmt: db
+      .prepare('INSERT INTO sessions (hash,account_id,created,seen,agent) VALUES (?,?,?,?,?)')
+      .bind(await sha256(t), accountId, at, at, (req.headers.get('user-agent') || '').slice(0, 200) || null),
   };
 }
 /** Signs out: forgets every session this request carries. */
@@ -77,7 +89,8 @@ export const endSessions = (db: D1Database, accountId: string, keepHash: string 
 /** The cookie's domain for this request: the shared domain (e.g. descaps.ca) when the request is on it, else none
  *  (pages.dev, localhost: the browser would refuse it). */
 export function cookieDomain(req: Request, domain: string | null | undefined): string | null {
-  const d = (domain || '').replace(/^\./, '').toLowerCase(), host = new URL(req.url).hostname.toLowerCase();
+  const d = (domain || '').replace(/^\./, '').toLowerCase(),
+    host = new URL(req.url).hostname.toLowerCase();
   return d && (host === d || host.endsWith('.' + d)) ? d : null;
 }
 /** The session cookie for this host only (an empty token removes it). */
@@ -100,7 +113,9 @@ export function sessionCookies(req: Request, t: string, domain?: string | null):
  */
 export async function signOut(db: D1Database | null | undefined, req: Request, domain?: string | null): Promise<Response> {
   if (db) await closeSession(db, req);
-  const res = new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  const res = new Response(JSON.stringify({ ok: true }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
   for (const c of sessionCookies(req, '', domain)) res.headers.append('set-cookie', c);
   return res;
 }
@@ -112,8 +127,10 @@ export async function signOut(db: D1Database | null | undefined, req: Request, d
  */
 export async function signOutEverywhere(db: D1Database, req: Request, domain?: string | null): Promise<Response> {
   const a = await sessionAccount(db, req);
-  const ended = a ? (await endSessions(db, a.id).run()).meta.changes ?? 0 : 0;
-  const res = new Response(JSON.stringify({ ok: true, ended }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  const ended = a ? ((await endSessions(db, a.id).run()).meta.changes ?? 0) : 0;
+  const res = new Response(JSON.stringify({ ok: true, ended }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
   for (const c of sessionCookies(req, '', domain)) res.headers.append('set-cookie', c);
   return res;
 }

@@ -23,7 +23,10 @@ export async function throttle(db: D1Database, key: string, limit: number, windo
     if (row.n >= limit) refuse(429, refusal);
     await db.prepare('UPDATE throttle SET n=n+1 WHERE key=?').bind(key).run();
   } else {
-    await db.prepare('INSERT INTO throttle (key,n,start) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET n=1, start=excluded.start').bind(key, t).run();
+    await db
+      .prepare('INSERT INTO throttle (key,n,start) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET n=1, start=excluded.start')
+      .bind(key, t)
+      .run();
   }
 }
 /** Refuses when a counter is already at its limit, without counting (e.g. before checking a password). */
@@ -39,24 +42,39 @@ const codeHash = (cfg: AccountsConfig, purpose: CodePurpose, email: string, code
  * A new code for an address (the previous one of the same purpose no longer works), within the limits: 30 seconds
  * between two, 6 an hour per address and 15 per IP address. Returns the code for the app to email it.
  */
-export async function issueCode(cfg: AccountsConfig, o: { email: string; purpose: CodePurpose; ip: string | null; accountId?: string | null }): Promise<string> {
-  const { db } = cfg, t = Date.now();
-  const prev = await db.prepare('SELECT last_sent FROM account_codes WHERE email=? AND purpose=?').bind(o.email, o.purpose).first<{ last_sent: number }>();
+export async function issueCode(
+  cfg: AccountsConfig,
+  o: { email: string; purpose: CodePurpose; ip: string | null; accountId?: string | null },
+): Promise<string> {
+  const { db } = cfg,
+    t = Date.now();
+  const prev = await db
+    .prepare('SELECT last_sent FROM account_codes WHERE email=? AND purpose=?')
+    .bind(o.email, o.purpose)
+    .first<{ last_sent: number }>();
   if (prev && prev.last_sent > t - LIMITS.gapMs) refuse(429, 'account.codeJustSent');
   await throttle(db, 'code:' + o.email, LIMITS.perEmailHour, HOUR, 'account.tooManyCodes');
   await throttle(db, 'ip:' + (o.ip || 'local'), LIMITS.perIpHour, HOUR, 'account.tooManyCodesDevice');
   const code = sixDigits();
-  await db.prepare(
-    `INSERT INTO account_codes (email,purpose,hash,account_id,expires,tries,last_sent) VALUES (?,?,?,?,?,0,?)
-     ON CONFLICT(email,purpose) DO UPDATE SET hash=excluded.hash, account_id=excluded.account_id, expires=excluded.expires, tries=0, last_sent=excluded.last_sent`
-  ).bind(o.email, o.purpose, await codeHash(cfg, o.purpose, o.email, code), o.accountId ?? null, t + CODE_MINUTES * 60000, t).run();
+  await db
+    .prepare(
+      `INSERT INTO account_codes (email,purpose,hash,account_id,expires,tries,last_sent) VALUES (?,?,?,?,?,0,?)
+     ON CONFLICT(email,purpose) DO UPDATE SET hash=excluded.hash, account_id=excluded.account_id, expires=excluded.expires, tries=0, last_sent=excluded.last_sent`,
+    )
+    .bind(o.email, o.purpose, await codeHash(cfg, o.purpose, o.email, code), o.accountId ?? null, t + CODE_MINUTES * 60000, t)
+    .run();
   return code;
 }
 
 /** Checks a code. A wrong one counts a try (5 at most); the right one is used up. Returns the account it was issued for. */
-export async function checkCode(cfg: AccountsConfig, o: { email: string; purpose: CodePurpose; code: unknown }): Promise<{ accountId: string | null }> {
+export async function checkCode(
+  cfg: AccountsConfig,
+  o: { email: string; purpose: CodePurpose; code: unknown },
+): Promise<{ accountId: string | null }> {
   const { db } = cfg;
-  const row = await db.prepare('SELECT hash, account_id, expires, tries FROM account_codes WHERE email=? AND purpose=?').bind(o.email, o.purpose)
+  const row = await db
+    .prepare('SELECT hash, account_id, expires, tries FROM account_codes WHERE email=? AND purpose=?')
+    .bind(o.email, o.purpose)
     .first<{ hash: string; account_id: string | null; expires: number; tries: number }>();
   if (!row || row.expires < Date.now()) return refuse(400, 'account.codeExpired');
   if (row.tries >= CODE_TRIES) refuse(429, 'account.tooManyTries');
@@ -70,6 +88,10 @@ export async function checkCode(cfg: AccountsConfig, o: { email: string; purpose
 }
 /** The addresses an account is confirming (a code sent, not yet entered nor expired). */
 export async function pendingEmails(db: D1Database, accountId: string): Promise<string[]> {
-  return (await db.prepare("SELECT email FROM account_codes WHERE purpose='add' AND account_id=? AND expires>? ORDER BY email").bind(accountId, Date.now())
-    .all<{ email: string }>()).results.map(r => r.email);
+  return (
+    await db
+      .prepare("SELECT email FROM account_codes WHERE purpose='add' AND account_id=? AND expires>? ORDER BY email")
+      .bind(accountId, Date.now())
+      .all<{ email: string }>()
+  ).results.map(r => r.email);
 }

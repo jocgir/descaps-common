@@ -16,7 +16,10 @@ if (!secret || !key || !from) {
   console.error('Set ACCOUNTS_SECRET, RESEND_KEY and MAIL_FROM.');
   process.exit(1);
 }
-if (key !== 'simulated' && !/^re_[A-Za-z0-9_]{10,}$/.test(key)) { console.error('RESEND_KEY does not look like a Resend key (re_…).'); process.exit(1); }
+if (key !== 'simulated' && !/^re_[A-Za-z0-9_]{10,}$/.test(key)) {
+  console.error('RESEND_KEY does not look like a Resend key (re_…).');
+  process.exit(1);
+}
 const value = await encryptText(secret, JSON.stringify({ key, from }));
 const q = s => `'${s.replace(/'/g, "''")}'`;
 console.log(`INSERT INTO descaps_settings (key,value,updated) VALUES (${q(ACCOUNT_MAIL_SETTING)},${q(value)},${q(new Date().toISOString())})

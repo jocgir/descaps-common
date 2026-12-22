@@ -5,29 +5,61 @@
 // - Not obvious: once the person's addresses, their local parts, the apps' names, a few very common words, years and
 //   runs (abcd, 4321, qwerty, aaaa) are taken out, at least 5 characters must remain.
 
-export const PASSWORD_MIN = 12, PASSWORD_MAX = 200;
+export const PASSWORD_MIN = 12,
+  PASSWORD_MAX = 200;
 
 /** Words nobody should build a password on: the apps, and the most common password words (French and English). */
 export const OBVIOUS_WORDS = [
-  'descaps', 'potluck', 'pigeon', 'popote', 'menudenoel',
-  'password', 'motdepasse', 'passe', 'secret', 'letmein', 'welcome', 'bienvenue', 'iloveyou', 'jetaime', 'admin',
-  'azerty', 'qwerty', 'soleil', 'bonjour', 'monkey', 'dragon', 'football', 'hockey', 'princess', 'sunshine'
+  'descaps',
+  'potluck',
+  'pigeon',
+  'popote',
+  'menudenoel',
+  'password',
+  'motdepasse',
+  'passe',
+  'secret',
+  'letmein',
+  'welcome',
+  'bienvenue',
+  'iloveyou',
+  'jetaime',
+  'admin',
+  'azerty',
+  'qwerty',
+  'soleil',
+  'bonjour',
+  'monkey',
+  'dragon',
+  'football',
+  'hockey',
+  'princess',
+  'sunshine',
 ];
 /** Rows a run may follow (either way): the alphabet, the digits, the usual keyboard rows. */
 const ROWS = ['abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'azertyuiop', 'qsdfghjklm', 'wxcvbn'];
 
 /** Letters and digits only, in lowercase and without accents: "Jean-Éric 2026!" → "jeaneric2026". */
 export const core = (s: string): string =>
-  s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  s
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
 
 /** True when b follows a on some row, in either direction, or repeats it. */
 function follows(a: string, b: string, dir: number): boolean {
   if (a === b) return dir === 0;
-  return ROWS.some(r => { const i = r.indexOf(a); return i >= 0 && r[i + dir] === b; });
+  return ROWS.some(r => {
+    const i = r.indexOf(a);
+    return i >= 0 && r[i + dir] === b;
+  });
 }
 /** Takes out every run of 3 or more characters that repeat (aaa) or follow a row (abc, 987, qwe). */
 function withoutRuns(s: string): { rest: string; runs: number } {
-  let out = '', runs = 0, i = 0;
+  let out = '',
+    runs = 0,
+    i = 0;
   while (i < s.length) {
     let best = 1;
     for (const dir of [0, 1, -1]) {
@@ -35,7 +67,13 @@ function withoutRuns(s: string): { rest: string; runs: number } {
       while (j < s.length && follows(s[j - 1], s[j], dir)) j++;
       best = Math.max(best, j - i);
     }
-    if (best >= 3) { runs++; i += best; } else { out += s[i]; i++; }
+    if (best >= 3) {
+      runs++;
+      i += best;
+    } else {
+      out += s[i];
+      i++;
+    }
   }
   return { rest: out, runs };
 }
@@ -46,17 +84,28 @@ export function personalWords(emails: readonly (string | null | undefined)[]): s
   for (const e of emails) {
     if (!e) continue;
     const local = e.split('@')[0];
-    for (const w of [e, local, ...local.split(/[^\p{L}\p{N}]+/u)]) { const c = core(w); if (c.length >= 3) out.add(c); }
+    for (const w of [e, local, ...local.split(/[^\p{L}\p{N}]+/u)]) {
+      const c = core(w);
+      if (c.length >= 3) out.add(c);
+    }
   }
   return [...out];
 }
 
 /** What is left of a password once the obvious parts are out, and how many were taken out. */
 export function leftover(password: string, emails: readonly (string | null | undefined)[] = []): { rest: string; parts: number } {
-  let s = core(password), parts = 0;
+  let s = core(password),
+    parts = 0;
   const words = [...personalWords(emails), ...OBVIOUS_WORDS].sort((a, b) => b.length - a.length);
-  for (const w of words) if (s.includes(w)) { s = s.split(w).join(' '); parts++; }
-  s = s.replace(/(19|20)\d\d/g, () => { parts++; return ' '; });
+  for (const w of words)
+    if (s.includes(w)) {
+      s = s.split(w).join(' ');
+      parts++;
+    }
+  s = s.replace(/(19|20)\d\d/g, () => {
+    parts++;
+    return ' ';
+  });
   const pieces = s.split(' ').map(withoutRuns);
   parts += pieces.reduce((n, p) => n + p.runs, 0);
   return { rest: pieces.map(p => p.rest).join(''), parts };
@@ -81,7 +130,10 @@ export function passwordProblem(password: string, emails: readonly (string | nul
  * the obvious parts are out (its length times the size of the alphabets it uses), plus a little for each part taken
  * out. Only a hint: the server's rules are passwordProblem() and the breach check.
  */
-export function passwordStrength(password: string, emails: readonly (string | null | undefined)[] = []): { score: 0 | 1 | 2 | 3 | 4; problem: PasswordProblem | null } {
+export function passwordStrength(
+  password: string,
+  emails: readonly (string | null | undefined)[] = [],
+): { score: 0 | 1 | 2 | 3 | 4; problem: PasswordProblem | null } {
   const problem = passwordProblem(password, emails);
   if (!password) return { score: 0, problem };
   const { rest, parts } = leftover(password, emails);

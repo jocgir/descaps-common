@@ -10,7 +10,9 @@ import { loadServiceWorker } from '../pwa/testing.mjs';
 import { iconSvgs } from '../scripts/pwa-icons.mjs';
 
 const ORIGIN = 'https://pigeon.descaps.test';
-const texts = Object.fromEntries(LANGS.map(l => [l, { name: l === 'fr' ? 'Popote' : 'Pie', short_name: l === 'fr' ? 'Popote' : 'Pie', description: `recipes (${l})` }]));
+const texts = Object.fromEntries(
+  LANGS.map(l => [l, { name: l === 'fr' ? 'Popote' : 'Pie', short_name: l === 'fr' ? 'Popote' : 'Pie', description: `recipes (${l})` }]),
+);
 const APP = { id: 'test', themeColor: '#b8461f', backgroundColor: '#fffaf3', texts };
 
 const HEAD = `<link rel="manifest" href="/manifest.webmanifest">
@@ -22,8 +24,12 @@ const HEAD = `<link rel="manifest" href="/manifest.webmanifest">
 
 function dist(head = HEAD) {
   const dir = mkdtempSync(join(tmpdir(), 'pwa-dist-'));
-  mkdirSync(join(dir, 'chunks')); mkdirSync(join(dir, 'icons'));
-  writeFileSync(join(dir, 'index.html'), `<!DOCTYPE html><html><head>${head}<link rel="icon" href="data:image/svg+xml,x"><link href="https://fonts.googleapis.com/css2?family=X" rel="stylesheet"><link rel="stylesheet" href="/style.css?v=abc"></head><body><a href="#/new">new</a><script type="module" src="/app.js?v=def"></script></body></html>`);
+  mkdirSync(join(dir, 'chunks'));
+  mkdirSync(join(dir, 'icons'));
+  writeFileSync(
+    join(dir, 'index.html'),
+    `<!DOCTYPE html><html><head>${head}<link rel="icon" href="data:image/svg+xml,x"><link href="https://fonts.googleapis.com/css2?family=X" rel="stylesheet"><link rel="stylesheet" href="/style.css?v=abc"></head><body><a href="#/new">new</a><script type="module" src="/app.js?v=def"></script></body></html>`,
+  );
   writeFileSync(join(dir, 'app.js'), 'console.log(1)');
   writeFileSync(join(dir, 'style.css'), 'body{}');
   writeFileSync(join(dir, 'chunks', 'de-XYZ.js'), 'export default {}');
@@ -48,7 +54,8 @@ test('manifest: installable fields, one per language, the name following it', ()
 
 test('textsFromCatalogs: a key from each catalog, or the text itself', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pwa-cat-'));
-  for (const l of LANGS) writeFileSync(join(dir, `${l}.json`), JSON.stringify({ 'app.name': l === 'fr' ? 'Popote' : 'Pie', 'app.description': `d-${l}` }));
+  for (const l of LANGS)
+    writeFileSync(join(dir, `${l}.json`), JSON.stringify({ 'app.name': l === 'fr' ? 'Popote' : 'Pie', 'app.description': `d-${l}` }));
   const t = textsFromCatalogs(dir, { name: 'app.name', description: 'app.description' });
   assert.deepEqual(t.fr, { name: 'Popote', short_name: 'Popote', description: 'd-fr' });
   assert.equal(t.ja.name, 'Pie');
@@ -61,7 +68,15 @@ test('buildPwa: manifests, offline page, worker and headers, the shell taken fro
   const { version, shell } = buildPwa(dir, APP);
   assert.match(version, /^[0-9a-f]{12}$/);
   assert.equal(shell[0], '/');
-  for (const u of ['/style.css?v=abc', '/app.js?v=def', '/chunks/de-XYZ.js', '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/offline']) assert.ok(shell.includes(u), u);
+  for (const u of [
+    '/style.css?v=abc',
+    '/app.js?v=def',
+    '/chunks/de-XYZ.js',
+    '/icons/icon-192.png',
+    '/icons/apple-touch-icon.png',
+    '/offline',
+  ])
+    assert.ok(shell.includes(u), u);
   assert.ok(!shell.some(u => u.startsWith('/api') || u.includes('webmanifest') || u.startsWith('/#')), shell.join(' '));
   assert.equal(JSON.parse(readFileSync(join(dir, 'manifest.webmanifest'), 'utf8')).lang, 'en');
   for (const l of LANGS) assert.equal(JSON.parse(readFileSync(join(dir, `manifest.${l}.webmanifest`), 'utf8')).lang, l);
@@ -69,7 +84,7 @@ test('buildPwa: manifests, offline page, worker and headers, the shell taken fro
   const sw = readFileSync(join(dir, 'sw.js'), 'utf8');
   assert.ok(sw.startsWith(`const PWA = {"app":"test","version":"${version}"`));
   const headers = readFileSync(join(dir, '_headers'), 'utf8');
-  assert.match(headers, /^\/app\.js\n/, 'the app\'s own headers stay');
+  assert.match(headers, /^\/app\.js\n/, "the app's own headers stay");
   assert.match(headers, /\/sw\.js\n {2}Cache-Control: no-cache/);
   assert.match(headers, /\n\/offline\n {2}Cache-Control: no-cache/);
   assert.match(headers, /\/manifest\.fr\.webmanifest\n {2}Cache-Control: no-cache\n {2}Content-Type: application\/manifest\+json/);
@@ -91,7 +106,7 @@ test('buildPwa: refuses an index.html without the PWA tags, or a missing icon', 
   rmSync(dir2, { recursive: true });
 });
 
-test('offlinePage: self-contained, every language, the app\'s name', () => {
+test("offlinePage: self-contained, every language, the app's name", () => {
   const html = offlinePage(APP);
   assert.match(html, /<title>Pie<\/title>/);
   assert.match(html, /Popote a besoin d'Internet/);
@@ -99,13 +114,17 @@ test('offlinePage: self-contained, every language, the app\'s name', () => {
 });
 
 const SHELL = ['/', '/app.js?v=1', '/style.css?v=1', '/chunks/fr-A.js', '/icons/icon-192.png', '/offline'];
-const worker = (net, version = 'v1') => loadServiceWorker(serviceWorker({ app: 'test', version, shell: SHELL }), { origin: ORIGIN, fetch: net });
+const worker = (net, version = 'v1') =>
+  loadServiceWorker(serviceWorker({ app: 'test', version, shell: SHELL }), { origin: ORIGIN, fetch: net });
 
 test('the worker keeps the shell at install, fetched without cookies', async () => {
   const sw = worker();
   await sw.install();
   assert.deepEqual(sw.puts.sort(), SHELL.map(u => ORIGIN + u).sort());
-  assert.ok(sw.requests.every(r => r.credentials === 'omit'), 'no cookie, so nothing personal is kept');
+  assert.ok(
+    sw.requests.every(r => r.credentials === 'omit'),
+    'no cookie, so nothing personal is kept',
+  );
   assert.deepEqual(await sw.caches.keys(), ['test-shell-v1']);
   await sw.activate();
   assert.ok(sw.claimed);
@@ -115,18 +134,30 @@ test('the worker keeps the shell at install, fetched without cookies', async () 
 });
 
 test('no /api response is ever cached or answered by the worker', async () => {
-  const sw = worker(req => new Response(JSON.stringify({ email: 'x@descaps.test' }), {
-    status: 200, headers: { 'Content-Type': 'application/json', 'Set-Cookie': 'pl_session=abc' }
-  }));
+  const sw = worker(
+    () =>
+      new Response(JSON.stringify({ email: 'x@descaps.test' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Set-Cookie': 'pl_session=abc' },
+      }),
+  );
   // The shell's install would refuse a Set-Cookie answer: install with a clean network first, then the API's.
   const clean = worker();
-  await clean.install(); await clean.activate();
+  await clean.install();
+  await clean.activate();
   for (const s of [sw, clean]) {
     for (const [url, init] of [
-      ['/api/session'], ['/api/account'], ['/api'], ['/api/account/images/12'], ['/api/x?y=1'],
-      ['/api/session', { mode: 'navigate' }], ['/api/join/abc', { mode: 'navigate' }],
-      ['/api/session', { method: 'POST', body: '{}' }], ['/api/lang', { method: 'PUT', body: '{}' }],
-      ['/api/session', { method: 'DELETE' }], ['/', { method: 'POST', body: 'x' }]
+      ['/api/session'],
+      ['/api/account'],
+      ['/api'],
+      ['/api/account/images/12'],
+      ['/api/x?y=1'],
+      ['/api/session', { mode: 'navigate' }],
+      ['/api/join/abc', { mode: 'navigate' }],
+      ['/api/session', { method: 'POST', body: '{}' }],
+      ['/api/lang', { method: 'PUT', body: '{}' }],
+      ['/api/session', { method: 'DELETE' }],
+      ['/', { method: 'POST', body: 'x' }],
     ]) {
       const before = s.puts.length;
       const { handled } = await s.fetch(url, init);
@@ -139,13 +170,13 @@ test('no /api response is ever cached or answered by the worker', async () => {
 
 test('a response that could carry the session is never kept, even for a shell path', async () => {
   for (const headers of [{ 'Cache-Control': 'private, max-age=60' }, { 'Cache-Control': 'no-store' }, { Vary: 'Cookie' }]) {
-    const sw = worker(req => new Response('x', { status: 200, headers }));
+    const sw = worker(() => new Response('x', { status: 200, headers }));
     await assert.rejects(sw.install(), 'the install fails rather than keep it');
     const { handled } = await sw.fetch('/chunks/ja-B.js');
     assert.ok(handled);
     assert.deepEqual(sw.puts, [], JSON.stringify(headers));
   }
-  const sw = worker(req => new Response('x', { status: 404 }));
+  const sw = worker(() => new Response('x', { status: 404 }));
   await sw.fetch('/chunks/ja-B.js');
   assert.deepEqual(sw.puts, [], 'an error is not kept');
 });
@@ -154,11 +185,16 @@ test('a response that could carry the session is never kept, even for a shell pa
 const html = () => new Response('<!DOCTYPE html>', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 const js = () => new Response('export {}', { status: 200, headers: { 'Content-Type': 'application/javascript' } });
 const isScript = req => new URL(req.url).pathname.endsWith('.js');
-const file = req => isScript(req) ? js() : /\.[a-z0-9]+$/.test(new URL(req.url).pathname) ? new Response('x', { status: 200, headers: { 'Content-Type': 'image/png' } }) : html();
+const file = req =>
+  isScript(req)
+    ? js()
+    : /\.[a-z0-9]+$/.test(new URL(req.url).pathname)
+      ? new Response('x', { status: 200, headers: { 'Content-Type': 'image/png' } })
+      : html();
 
 test('a page in place of a script: the install fails and keeps nothing of it, a later one succeeds', async () => {
   let spreading = true;
-  const sw = worker(req => isScript(req) && spreading ? html() : file(req));
+  const sw = worker(req => (isScript(req) && spreading ? html() : file(req)));
   await assert.rejects(sw.install(), /a page instead of the file/);
   assert.ok(!sw.puts.some(u => new URL(u).pathname.endsWith('.js')));
   spreading = false;
@@ -174,7 +210,10 @@ test('a page already kept in place of a script is replaced, at install and when 
   // As an older version left it: its own cache, asked for first, holds the page.
   const old = await sw.caches.open('an-older-shell');
   await old.put(chunk, html());
-  sw.caches.map = new Map([['an-older-shell', old], [name, await sw.caches.open(name)]]);
+  sw.caches.map = new Map([
+    ['an-older-shell', old],
+    [name, await sw.caches.open(name)],
+  ]);
   await sw.install();
   const kept = async () => (await (await sw.caches.open(name)).match(chunk)).headers.get('Content-Type');
   assert.equal(await kept(), 'application/javascript');
@@ -184,8 +223,8 @@ test('a page already kept in place of a script is replaced, at install and when 
   assert.equal(await kept(), 'application/javascript');
 });
 
-test('the browser\'s cache holds the page: the script is asked for again around it', async () => {
-  const sw = worker(req => isScript(req) && req.cache === 'reload' ? js() : html());
+test("the browser's cache holds the page: the script is asked for again around it", async () => {
+  const sw = worker(req => (isScript(req) && req.cache === 'reload' ? js() : html()));
   const { response } = await sw.fetch('/chunks/late-ABC.js');
   assert.equal(response.headers.get('Content-Type'), 'application/javascript');
   // Still a page around the cache: answered, never kept.
@@ -196,12 +235,13 @@ test('the browser\'s cache holds the page: the script is asked for again around 
 
 test('pages: the kept shell at once, the offline page when nothing is kept, other files to the network', async () => {
   let online = true;
-  const sw = worker(req => online ? new Response(`net ${new URL(req.url).pathname}`) : Promise.reject(new TypeError('offline')));
+  const sw = worker(req => (online ? new Response(`net ${new URL(req.url).pathname}`) : Promise.reject(new TypeError('offline'))));
   // Nothing kept yet, offline: the network's error (no shell) — the install has not run.
   online = false;
   await assert.rejects(sw.fetch('/', { mode: 'navigate' }).then(r => r.response));
   online = true;
-  await sw.install(); await sw.activate();
+  await sw.install();
+  await sw.activate();
   online = false;
   for (const path of ['/', '/somewhere', '/index.html']) {
     const { handled, response } = await sw.fetch(path, { mode: 'navigate' });
@@ -210,21 +250,25 @@ test('pages: the kept shell at once, the offline page when nothing is kept, othe
   }
   assert.equal(await (await sw.fetch('/app.js?v=1')).response.text(), 'net /app.js');
   assert.equal((await sw.fetch('/robots.txt', { mode: 'navigate' })).handled, false, 'a file is not the app');
-  assert.equal((await sw.fetch('/app.js?v=2')).handled, false, 'another version\'s file: the network');
+  assert.equal((await sw.fetch('/app.js?v=2')).handled, false, "another version's file: the network");
   assert.equal((await sw.fetch('https://elsewhere.test/x.js')).handled, false);
 });
 
 test('a new version: its own cache, the old one removed once it takes over; fonts kept apart', async () => {
   const v1 = worker();
-  await v1.install(); await v1.activate();
+  await v1.install();
+  await v1.activate();
   const font = await v1.fetch('https://fonts.gstatic.com/s/x.woff2');
   assert.ok(font.handled);
   const v2 = loadServiceWorker(serviceWorker({ app: 'test', version: 'v2', shell: SHELL }), { origin: ORIGIN });
   // Same origin, same caches: share them.
   Object.assign(v2.caches, { map: v1.caches.map });
   await v2.install();
-  assert.deepEqual(v2.requests.map(r => new URL(r.url).pathname).sort(), ['/', '/icons/icon-192.png', '/offline'],
-    'the files named by their content come from the previous version\'s cache');
+  assert.deepEqual(
+    v2.requests.map(r => new URL(r.url).pathname).sort(),
+    ['/', '/icons/icon-192.png', '/offline'],
+    "the files named by their content come from the previous version's cache",
+  );
   assert.deepEqual((await v1.caches.keys()).sort(), ['test-fonts', 'test-shell-v1', 'test-shell-v2']);
   await v2.activate();
   assert.deepEqual((await v1.caches.keys()).sort(), ['test-fonts', 'test-shell-v2']);

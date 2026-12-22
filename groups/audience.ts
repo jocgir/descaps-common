@@ -57,9 +57,11 @@ export function readAudience(s: string | null | undefined): Audience {
 /** What to write in events.audience: NULL for the whole group, otherwise the stored JSON (its format is unchanged). */
 export function storeAudience(a: Audience): string | null {
   const o: StoredAudience =
-    a.kind === 'group' ? { all: true, families: [], add: a.add, remove: a.remove }
-    : a.kind === 'families' ? { all: false, families: a.families, add: a.add, remove: a.remove }
-    : { all: false, families: [], add: a.ids, remove: [] };
+    a.kind === 'group'
+      ? { all: true, families: [], add: a.add, remove: a.remove }
+      : a.kind === 'families'
+        ? { all: false, families: a.families, add: a.add, remove: a.remove }
+        : { all: false, families: [], add: a.ids, remove: [] };
   return a.kind === 'group' && !a.add.length && !a.remove.length ? null : JSON.stringify(o);
 }
 
@@ -71,17 +73,20 @@ export function storeAudience(a: Audience): string | null {
 export function normalizeAudience(a: unknown): Audience | 'empty' {
   if (!a || typeof a !== 'object') return wholeGroup();
   const o = a as Record<string, unknown>;
-  const stored = !('kind' in o) ? cleanStored(o)
-    : o.kind === 'group' ? cleanStored({ all: true, add: o.add, remove: o.remove })
-    : o.kind === 'families' ? cleanStored({ all: false, families: o.families, add: o.add, remove: o.remove })
-    : cleanStored({ all: false, add: o.ids });
+  const stored = !('kind' in o)
+    ? cleanStored(o)
+    : o.kind === 'group'
+      ? cleanStored({ all: true, add: o.add, remove: o.remove })
+      : o.kind === 'families'
+        ? cleanStored({ all: false, families: o.families, add: o.add, remove: o.remove })
+        : cleanStored({ all: false, add: o.ids });
   if (o.kind === 'families' && !stored.families.length) return 'empty';
   const r = fromStored(stored);
   return r.kind === 'people' && !r.ids.length ? 'empty' : r;
 }
 
 /** The people a guest list names, who are on it even when they are no longer active members. */
-const named = (a: Audience) => a.kind === 'people' ? a.ids : a.add;
+const named = (a: Audience) => (a.kind === 'people' ? a.ids : a.add);
 
 /** The columns of an `events` row these rules need. */
 export interface EventLike {
@@ -114,9 +119,12 @@ export const isPast = (ev: EventLike, on: string = today()) => !!ev.date && ev.d
 export function isInvited(ev: EventLike, memberId: string, familiesOf: FamilyMap): boolean {
   const a = readAudience(ev.audience);
   switch (a.kind) {
-    case 'group': return !a.remove.includes(memberId);
-    case 'families': return !a.remove.includes(memberId) && (a.add.includes(memberId) || (familiesOf[memberId] || []).some(f => a.families.includes(f)));
-    case 'people': return a.ids.includes(memberId);
+    case 'group':
+      return !a.remove.includes(memberId);
+    case 'families':
+      return !a.remove.includes(memberId) && (a.add.includes(memberId) || (familiesOf[memberId] || []).some(f => a.families.includes(f)));
+    case 'people':
+      return a.ids.includes(memberId);
   }
 }
 
@@ -146,7 +154,10 @@ const people = (n: number, lang: Lang) => message('audience.people', { n }, lang
 export function audienceText(a: Audience, families: FamilyName[], lang: Lang = DEFAULT_LANG): string | null {
   if (a.kind === 'people') return people(a.ids.length, lang);
   if (a.kind === 'group' && !a.add.length && !a.remove.length) return null;
-  const names = a.kind === 'group' ? [message('audience.wholeGroup', {}, lang)] : a.families.map(id => families.find(f => f.id === id)?.name).filter((x): x is string => !!x);
+  const names =
+    a.kind === 'group'
+      ? [message('audience.wholeGroup', {}, lang)]
+      : a.families.map(id => families.find(f => f.id === id)?.name).filter((x): x is string => !!x);
   let text = names.length ? formatList(lang, names) : message('audience.somePeople', {}, lang);
   if (a.add.length) text = message('audience.plus', { text, people: people(a.add.length, lang) }, lang);
   if (a.remove.length) text = message('audience.except', { text, n: a.remove.length }, lang);

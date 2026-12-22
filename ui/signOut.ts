@@ -5,9 +5,14 @@
 import type { SignInRequest } from './signInFlow.ts';
 
 async function defaultRequest<T>(method: 'POST', url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return await res.json().catch(() => null) as T;
+  return (await res.json().catch(() => null)) as T;
 }
 
 /**

@@ -24,12 +24,17 @@ export function sameText(a: string, b: string): boolean {
 }
 /** A random url-safe token of n bytes. */
 export const randomToken = (n = 32): string =>
-  b64(crypto.getRandomValues(new Uint8Array(n))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  b64(crypto.getRandomValues(new Uint8Array(n)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 /** A uniform 6-digit code. */
 export function sixDigits(): string {
   const max = 4294967296 - (4294967296 % 1000000);
   let x: number;
-  do { x = crypto.getRandomValues(new Uint32Array(1))[0]; } while (x >= max);
+  do {
+    x = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (x >= max);
   return String(x % 1000000).padStart(6, '0');
 }
 
@@ -44,7 +49,12 @@ export const PBKDF2_ITERATIONS = 100_000;
  * no use to guess passwords, the secret being only in the apps. Each hash stores its version (accounts.pw_ver).
  */
 export const PASSWORD_VERSION = 1;
-export interface PasswordHash { hash: string; salt: string; iter: number; ver: number }
+export interface PasswordHash {
+  hash: string;
+  salt: string;
+  iter: number;
+  ver: number;
+}
 
 /** The pepper: a key derived from the apps' shared secret, used for nothing else. */
 const pepperOf = (secret: string): Promise<string> => hmac(secret, 'descaps:password-pepper:1');
@@ -53,7 +63,12 @@ const pepperOf = (secret: string): Promise<string> => hmac(secret, 'descaps:pass
  * Hashes a password. With the apps' secret (`pepper`), the password is first HMAC'd under the pepper (version 1);
  * without it, the password itself is hashed (version 0, only to check old hashes).
  */
-export async function hashPassword(password: string, salt?: string, iter = PBKDF2_ITERATIONS, pepper?: string | null): Promise<PasswordHash> {
+export async function hashPassword(
+  password: string,
+  salt?: string,
+  iter = PBKDF2_ITERATIONS,
+  pepper?: string | null,
+): Promise<PasswordHash> {
   const s = salt ?? hex(crypto.getRandomValues(new Uint8Array(16)));
   const clear = password.normalize('NFC');
   const input = pepper ? await hmac(await pepperOf(pepper), clear) : clear;
@@ -62,7 +77,11 @@ export async function hashPassword(password: string, salt?: string, iter = PBKDF
   return { hash: hex(bits), salt: s, iter, ver: pepper ? PASSWORD_VERSION : 0 };
 }
 /** Checks a password against a stored hash of any version (a peppered one needs the apps' secret). */
-export async function checkPassword(password: string, stored: Omit<PasswordHash, 'ver'> & { ver?: number | null }, pepper?: string | null): Promise<boolean> {
+export async function checkPassword(
+  password: string,
+  stored: Omit<PasswordHash, 'ver'> & { ver?: number | null },
+  pepper?: string | null,
+): Promise<boolean> {
   const ver = stored.ver ?? 0;
   if (ver > 0 && !pepper) throw new Error('A peppered password hash needs ACCOUNTS_SECRET');
   return sameText((await hashPassword(password, stored.salt, stored.iter, ver > 0 ? pepper : null)).hash, stored.hash);
@@ -76,7 +95,10 @@ export const needsRehash = (stored: { iter: number; ver?: number | null }): bool
 // AES-GCM, the key being the SHA-256 of a secret held by the app; stored as "iv.ciphertext" in base64. The same format
 // as Potluck's group keys (groups.mail_key under CONFIG_KEY), with another secret.
 async function aesKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', enc.encode(secret)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', enc.encode(secret)), 'AES-GCM', false, [
+    'encrypt',
+    'decrypt',
+  ]);
 }
 export async function encryptText(secret: string, text: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));

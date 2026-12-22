@@ -55,20 +55,27 @@ let count = 0;
 
 /** The switcher's HTML: the logo as a button, the menu hidden until opened. `current` is the app's id, or for an app
  *  outside the list its name and icon. */
-export function appSwitcher(current: AppId | OutsideApp, { lang, logo, home = '/', className = '', menuClass = '' }: AppSwitcherOptions): string {
+export function appSwitcher(
+  current: AppId | OutsideApp,
+  { lang, logo, home = '/', className = '', menuClass = '' }: AppSwitcherOptions,
+): string {
   const id = `as${++count}`;
   const l = langOf(lang);
   const t = APP_SWITCHER_TEXT[l];
   const own = typeof current === 'string' ? current : null;
-  const self = own ? descapsApp(own, l) : current as OutsideApp;
+  const self = own ? descapsApp(own, l) : (current as OutsideApp);
   const entry = (href: string, icon: string, name: string, line: string, extra = ''): string =>
     `<a role="menuitem" tabindex="-1" class="as-item${extra ? ' as-home' : ''}" href="${esc(href)}"${extra}>${icon}<span class="as-text"><b>${esc(name)}</b><small>${esc(line)}</small></span></a>`;
-  const others = descapsApps(l, own).map(a => entry(a.url, a.icon, a.name, a.description)).join('');
-  return `<div class="as" data-app-switcher lang="${locale(lang)}">`
-    + `<button type="button" class="as-btn ${esc(className)}" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}" aria-label="${esc(`${self.name} · ${t.label}`)}" title="${esc(t.label)}">${logo}</button>`
-    + `<div role="menu" id="${id}" class="as-menu ${esc(menuClass)}" aria-label="${esc(t.label)}" hidden>`
-    + entry(home, self.icon, self.name, t.home, ' aria-current="page"')
-    + `<div role="presentation" class="as-h">${esc(t.others)}</div>${others}</div></div>`;
+  const others = descapsApps(l, own)
+    .map(a => entry(a.url, a.icon, a.name, a.description))
+    .join('');
+  return (
+    `<div class="as" data-app-switcher lang="${locale(lang)}">` +
+    `<button type="button" class="as-btn ${esc(className)}" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}" aria-label="${esc(`${self.name} · ${t.label}`)}" title="${esc(t.label)}">${logo}</button>` +
+    `<div role="menu" id="${id}" class="as-menu ${esc(menuClass)}" aria-label="${esc(t.label)}" hidden>` +
+    entry(home, self.icon, self.name, t.home, ' aria-current="page"') +
+    `<div role="presentation" class="as-h">${esc(t.others)}</div>${others}</div></div>`
+  );
 }
 
 /** The styles of the switcher; bindAppSwitchers() adds them to the document. */

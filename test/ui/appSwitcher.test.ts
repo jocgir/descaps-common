@@ -12,9 +12,14 @@ test('its words in every language', () => {
 test('the logo is a menu button; the menu has the app’s home, then the other apps', () => {
   const html = appSwitcher('pigeon', { lang: 'fr-FR', logo: '<img src="/logo.svg" alt="">', home: '#/', className: 'brand' });
   assert.match(html, /^<div class="as" data-app-switcher lang="fr-FR">/);
-  assert.match(html, /<button type="button" class="as-btn brand" aria-haspopup="menu" aria-expanded="false" aria-controls="(as\d+)" aria-label="Pigeon · Changer d’app"[^>]*><img src="\/logo.svg" alt=""><\/button>/);
+  assert.match(
+    html,
+    /<button type="button" class="as-btn brand" aria-haspopup="menu" aria-expanded="false" aria-controls="(as\d+)" aria-label="Pigeon · Changer d’app"[^>]*><img src="\/logo.svg" alt=""><\/button>/,
+  );
   assert.match(html, /<div role="menu" id="as\d+" class="as-menu "[^>]* hidden>/);
-  const links = [...html.matchAll(/<a role="menuitem" tabindex="-1" class="([^"]+)" href="([^"]+)"[^>]*>.*?<b>([^<]+)<\/b><small>([^<]+)<\/small>/g)].map(m => [m[1], m[2], m[3]]);
+  const links = [
+    ...html.matchAll(/<a role="menuitem" tabindex="-1" class="([^"]+)" href="([^"]+)"[^>]*>.*?<b>([^<]+)<\/b><small>([^<]+)<\/small>/g),
+  ].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(links, [
     ['as-item as-home', '#/', 'Pigeon'],
     ['as-item', 'https://potluck.descaps.ca/', 'Potluck'],

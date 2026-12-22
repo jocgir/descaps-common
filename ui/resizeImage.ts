@@ -8,12 +8,13 @@ export const IMAGE_TARGET_BYTES = 20 * 1024;
 
 const blobOf = (c: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> =>
   new Promise(ok => c.toBlob(ok, type, quality));
-const dataUrl = (b: Blob): Promise<string> => new Promise((ok, no) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result));
-  r.onerror = () => no(r.error);
-  r.readAsDataURL(b);
-});
+const dataUrl = (b: Blob): Promise<string> =>
+  new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(b);
+  });
 
 /** The image file as a 256-pixel square data: URL (WebP, else JPEG), or an error when it cannot be read. */
 export async function resizeImage(file: Blob, side = IMAGE_SIDE, target = IMAGE_TARGET_BYTES): Promise<string> {

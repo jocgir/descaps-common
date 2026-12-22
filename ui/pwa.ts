@@ -47,7 +47,9 @@ export const manifestUrl = (lang: LangChoice): string => `/manifest.${langOf(lan
 
 /** Whether the page runs as an installed app (from the home screen), not in a browser tab. */
 export function isStandalone(win: Window = window): boolean {
-  return win.matchMedia?.('(display-mode: standalone)').matches || (win.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return (
+    win.matchMedia?.('(display-mode: standalone)').matches || (win.navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
 }
 
 /** The bar's styles: every rule is :where(), so the app's CSS wins. --pwa-bg and --pwa-fg colour it. */
@@ -78,7 +80,7 @@ export function startPwa(options: PwaOptions): PwaHandle {
   const doc = document;
   let lang = options.lang;
   const container = options.container || doc.body;
-  const cls = (base: string, extra?: string): string => extra ? `${base} ${extra}` : base;
+  const cls = (base: string, extra?: string): string => (extra ? `${base} ${extra}` : base);
   addStyles(doc);
 
   const bar = doc.createElement('div');
@@ -105,15 +107,20 @@ export function startPwa(options: PwaOptions): PwaHandle {
   texts();
   head(options.name);
 
-  const online = (): void => { offline.hidden = navigator.onLine !== false; };
+  const online = (): void => {
+    offline.hidden = navigator.onLine !== false;
+  };
   addEventListener('online', online);
   addEventListener('offline', online);
   online();
 
   let reg: ServiceWorkerRegistration | null = null;
-  let applying = false, lastCheck = Date.now();
+  let applying = false,
+    lastCheck = Date.now();
   const sw = 'serviceWorker' in navigator && isSecureContext && options.worker !== false ? navigator.serviceWorker : null;
-  const show = (): void => { bar.hidden = false; };
+  const show = (): void => {
+    bar.hidden = false;
+  };
   const reload = (): void => {
     applying = true;
     const waiting = reg?.waiting;
@@ -121,36 +128,60 @@ export function startPwa(options: PwaOptions): PwaHandle {
     else location.reload();
   };
   bar.querySelector('.pwa-reload')!.addEventListener('click', reload);
-  bar.querySelector('.pwa-later')!.addEventListener('click', () => { bar.hidden = true; });
+  bar.querySelector('.pwa-later')!.addEventListener('click', () => {
+    bar.hidden = true;
+  });
 
   const watch = (w: ServiceWorker | null): void => {
-    w?.addEventListener('statechange', () => { if (w.state === 'installed' && sw?.controller) show(); });
+    w?.addEventListener('statechange', () => {
+      if (w.state === 'installed' && sw?.controller) show();
+    });
   };
   // A new worker took over: this page asked (reload now), or another tab did (this page runs the old version: offer it).
-  const changed = (): void => { if (applying) location.reload(); else show(); };
-  const check = async (): Promise<void> => { lastCheck = Date.now(); await reg?.update().catch(() => {}); };
-  const visible = (): void => { if (doc.visibilityState === 'visible' && Date.now() - lastCheck > CHECK_EVERY) void check(); };
+  const changed = (): void => {
+    if (applying) location.reload();
+    else show();
+  };
+  const check = async (): Promise<void> => {
+    lastCheck = Date.now();
+    await reg?.update().catch(() => {});
+  };
+  const visible = (): void => {
+    if (doc.visibilityState === 'visible' && Date.now() - lastCheck > CHECK_EVERY) void check();
+  };
 
   if (sw) {
     const hadController = !!sw.controller;
-    sw.addEventListener('controllerchange', () => { if (hadController || applying) changed(); });
-    sw.register(typeof options.worker === 'string' ? options.worker : '/sw.js').then(r => {
-      reg = r;
-      if (r.waiting && sw.controller) show();
-      watch(r.installing);
-      r.addEventListener('updatefound', () => watch(r.installing));
-    }, () => { /* no worker here (npm run dev serves none): the page works as a plain site */ });
+    sw.addEventListener('controllerchange', () => {
+      if (hadController || applying) changed();
+    });
+    sw.register(typeof options.worker === 'string' ? options.worker : '/sw.js').then(
+      r => {
+        reg = r;
+        if (r.waiting && sw.controller) show();
+        watch(r.installing);
+        r.addEventListener('updatefound', () => watch(r.installing));
+      },
+      () => {
+        /* no worker here (npm run dev serves none): the page works as a plain site */
+      },
+    );
     doc.addEventListener('visibilitychange', visible);
   }
 
   return {
-    setLang(next, name) { lang = next; texts(); head(name); },
+    setLang(next, name) {
+      lang = next;
+      texts();
+      head(name);
+    },
     check,
     destroy() {
-      bar.remove(); offline.remove();
+      bar.remove();
+      offline.remove();
       removeEventListener('online', online);
       removeEventListener('offline', online);
       doc.removeEventListener('visibilitychange', visible);
-    }
+    },
   };
 }

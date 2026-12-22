@@ -36,7 +36,9 @@ export interface SignInApiOptions {
 }
 
 const json = (x: unknown, cookies: string[] = []): Response => {
-  const res = new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  const res = new Response(JSON.stringify(x), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
   for (const c of cookies) res.headers.append('set-cookie', c);
   return res;
 };
@@ -44,11 +46,16 @@ const json = (x: unknown, cookies: string[] = []): Response => {
 /** Handles a sign-in request, or returns null when the path and method are none of its routes. */
 export async function signInApi(cfg: AccountsConfig, req: Request, o: SignInApiOptions): Promise<Response | null> {
   const path = o.path.replace(/\/+$/, '');
-  if (req.method.toUpperCase() !== 'POST' || !['/start', '/code', '/password', '/reset', '/reset/finish', '/signout'].includes(path)) return null;
+  if (req.method.toUpperCase() !== 'POST' || !['/start', '/code', '/password', '/reset', '/reset/finish', '/signout'].includes(path))
+    return null;
   if (path === '/signout') return signOut(cfg.db, req, o.domain);
   let b = o.body;
   if (!b) {
-    try { b = await req.json() as Record<string, unknown>; } catch { b = {}; }
+    try {
+      b = (await req.json()) as Record<string, unknown>;
+    } catch {
+      b = {};
+    }
     if (!b || typeof b !== 'object' || Array.isArray(b)) b = {};
   }
   const ip = o.ip !== undefined ? o.ip : req.headers.get('cf-connecting-ip');
@@ -78,7 +85,8 @@ export async function signInApi(cfg: AccountsConfig, req: Request, o: SignInApiO
       const sent = r ? await o.sendCode('reset', r.email, r.code, true) : {};
       return json({ ok: true, ...(sent.devCode ? { devCode: sent.devCode } : {}) } satisfies CodeSent);
     }
-    default: { // '/reset/finish'
+    default: {
+      // '/reset/finish'
       await finishReset(cfg, { email: b.email, code: b.code, password: b.password });
       return json({ ok: true });
     }

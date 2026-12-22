@@ -24,9 +24,15 @@ const i18n = createI18n<AccountTextKey>(catalogs);
 
 /** Loads a language's texts (and English, the fallback for a missing key). Offline, French fills in. */
 export async function loadAccountTexts(choice: LangChoice): Promise<void> {
-  await Promise.all([...new Set<Lang>([langOf(choice), 'en'])].map(async l => {
-    if (l !== 'fr' && !catalogs[l]) catalogs[l] = await LOADERS[l]().then(m => m.default, () => undefined);
-  }));
+  await Promise.all(
+    [...new Set<Lang>([langOf(choice), 'en'])].map(async l => {
+      if (l !== 'fr' && !catalogs[l])
+        catalogs[l] = await LOADERS[l]().then(
+          m => m.default,
+          () => undefined,
+        );
+    }),
+  );
 }
 /** A text in a language (plain text: escape it before putting it in HTML). */
 export const accountText = (choice: LangChoice, key: AccountTextKey, params: Params = {}): string => i18n.t(choice, key, params);

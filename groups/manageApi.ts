@@ -14,7 +14,17 @@
 // Every change is for the group's managers only; anyone else is refused (403 group.adminOnly).
 // Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
 import { refuse } from './utils.ts';
-import { membership, needAdmin, readGroup, renameGroup, addMember, updateMemberStmts, removeMember, saveFamilies, memberOf } from './rules.ts';
+import {
+  membership,
+  needAdmin,
+  readGroup,
+  renameGroup,
+  addMember,
+  updateMemberStmts,
+  removeMember,
+  saveFamilies,
+  memberOf,
+} from './rules.ts';
 import { sessionAccount, type SessionAccount } from '../accounts/session.ts';
 import { memberImageIds, imageUrl } from '../accounts/images.ts';
 import type { AppId } from '../apps/index.ts';
@@ -38,7 +48,11 @@ export interface ManageApiOptions {
   /** The app's own statements for a member's change (e.g. Potluck: dietary needs), run in the same batch. */
   memberStmts?: (ctx: Ctx, id: string, body: Record<string, unknown>) => Promise<D1PreparedStatement[]> | D1PreparedStatement[];
   /** After a member is added (e.g. Potluck: an invitation email). What it returns is added to the answer. */
-  added?: (ctx: Ctx, member: { id: string; name: string; email: string | null }, body: Record<string, unknown>) => Promise<object | void> | object | void;
+  added?: (
+    ctx: Ctx,
+    member: { id: string; name: string; email: string | null },
+    body: Record<string, unknown>,
+  ) => Promise<object | void> | object | void;
   /** After a member's change was saved (e.g. Pigeon: their name in past exchanges). */
   changed?: (ctx: Ctx, id: string, change: MemberChange) => Promise<void> | void;
   /** Whether a member has a past of the app's own in the group (e.g. Pigeon: an exchange), so stays inactive when removed. */
@@ -65,12 +79,13 @@ export async function manageView(db: D1Database, ctx: Ctx, o: Pick<ManageApiOpti
 
 /** Handles a request of « Manage the group », or returns null when the path and method are none of its routes. */
 export async function manageApi(db: D1Database, req: Request, o: ManageApiOptions): Promise<Response | null> {
-  const path = o.path.replace(/\/+$/, ''), method = req.method.toUpperCase();
+  const path = o.path.replace(/\/+$/, ''),
+    method = req.method.toUpperCase();
   const member = /^\/members\/([^/]+)(\/remove)?$/.exec(path);
   const known = path === '' || path === '/name' || path === '/members' || path === '/families' || !!member;
   if (!known || (path === '' ? method !== 'GET' : method !== 'POST' && method !== 'PUT')) return null;
 
-  const a = o.account ?? await sessionAccount(db, req);
+  const a = o.account ?? (await sessionAccount(db, req));
   if (!a) return refuse(401, 'account.signInRequired');
   const ctx = await membership(db, a, o.groupId);
   const view = async (extra: object = {}): Promise<Response> => {
@@ -83,18 +98,32 @@ export async function manageApi(db: D1Database, req: Request, o: ManageApiOption
   needAdmin(ctx.m);
   let b = o.body;
   if (!b) {
-    try { b = await req.json() as Record<string, unknown>; } catch { b = {}; }
+    try {
+      b = (await req.json()) as Record<string, unknown>;
+    } catch {
+      b = {};
+    }
     if (!b || typeof b !== 'object' || Array.isArray(b)) b = {};
   }
-  if (path === '/name') { await renameGroup(db, ctx, b.name); return view(); }
-  if (path === '/families') { await saveFamilies(db, ctx, b.families); return view(); }
+  if (path === '/name') {
+    await renameGroup(db, ctx, b.name);
+    return view();
+  }
+  if (path === '/families') {
+    await saveFamilies(db, ctx, b.families);
+    return view();
+  }
   if (path === '/members') {
     const m = await addMember(db, ctx, { name: b.name, email: b.email, admin: b.admin });
     const more = await o.added?.(ctx, m, b);
     return view({ ...(more || {}), added: m.id });
   }
   let id = '';
-  try { id = decodeURIComponent(member![1]); } catch { return refuse(404, 'member.notFound'); }
+  try {
+    id = decodeURIComponent(member![1]);
+  } catch {
+    return refuse(404, 'member.notFound');
+  }
   if (member![2]) {
     await memberOf(db, ctx.g.id, id);
     const r = await removeMember(db, ctx, id, !!(await o.keep?.(ctx, id)));
@@ -103,7 +132,7 @@ export async function manageApi(db: D1Database, req: Request, o: ManageApiOption
   const change: MemberChange = {};
   for (const k of CHANGE_KEYS) if (b[k] !== undefined) change[k] = b[k];
   const stmts = await updateMemberStmts(db, ctx, id, change);
-  if (o.memberStmts) stmts.push(...await o.memberStmts(ctx, id, b));
+  if (o.memberStmts) stmts.push(...(await o.memberStmts(ctx, id, b)));
   await db.batch(stmts);
   await o.changed?.(ctx, id, change);
   return view();

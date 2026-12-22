@@ -13,7 +13,18 @@
 // cookie, the account's language): it is the callback. Its styles come with bindLangPickers(), at no specificity
 // (:where), so an app's own CSS wins (but a closed list stays hidden); --lp-bg, --lp-ink, --lp-line and --lp-active
 // colour the list.
-import { CHOICE_NAMES, CHOICE_REGIONS, LANG_CHOICES, LANG_NAMES, browserChoice, isLangChoice, langOf, locale, type Lang, type LangChoice } from '../i18n/index.ts';
+import {
+  CHOICE_NAMES,
+  CHOICE_REGIONS,
+  LANG_CHOICES,
+  LANG_NAMES,
+  browserChoice,
+  isLangChoice,
+  langOf,
+  locale,
+  type Lang,
+  type LangChoice,
+} from '../i18n/index.ts';
 import { langFlag } from './flags.ts';
 
 export { FLAGS, FLAG_OF, flagSvg, langFlag, type Flag } from './flags.ts';
@@ -38,34 +49,49 @@ let count = 0;
 
 /** The button's text: the language, its region for a screen reader (the flag shows it). */
 const buttonText = (current: LangChoice): string =>
-  `${langFlag(current)}<span class="lp-name" lang="${locale(current)}">${esc(LANG_NAMES[langOf(current)])}</span>`
-  + (CHOICE_REGIONS[current] ? `<span class="lp-sr" lang="${locale(current)}"> (${esc(CHOICE_REGIONS[current]!)})</span>` : '');
+  `${langFlag(current)}<span class="lp-name" lang="${locale(current)}">${esc(LANG_NAMES[langOf(current)])}</span>` +
+  (CHOICE_REGIONS[current] ? `<span class="lp-sr" lang="${locale(current)}"> (${esc(CHOICE_REGIONS[current]!)})</span>` : '');
 
 /** The language menu's HTML: the button shows the current choice; the tree is hidden until opened. */
-export function langPicker(current: LangChoice, { label, name = 'lang', className = '', langs = LANG_CHOICES, align = 'end', languages }: LangPickerOptions): string {
+export function langPicker(
+  current: LangChoice,
+  { label, name = 'lang', className = '', langs = LANG_CHOICES, align = 'end', languages }: LangPickerOptions,
+): string {
   const id = `lp${++count}`;
-  const browser = languages ?? (typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]);
+  const browser = languages ?? (typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language]));
   const row = (l: LangChoice, text: string, more = ''): string =>
     `<div class="lp-row">${langFlag(l)}<span class="lp-name">${esc(text)}</span>${more}</div>`;
-  const items = [...new Set(langs.map(langOf))].map((base: Lang) => {
-    const regions = langs.filter(l => langOf(l) === base);
-    const attrs = (l: LangChoice) => `data-lang="${l}" data-name="${esc(LANG_NAMES[base])}" lang="${locale(l)}"`;
-    if (regions.length === 1) {
-      return `<div role="treeitem" id="${id}-${base}" class="lp-opt" ${attrs(regions[0])} aria-selected="${regions[0] === current}">${row(regions[0], LANG_NAMES[base])}</div>`;
-    }
-    const wanted = langOf(current) === base ? current : browserChoice(base, browser);
-    const preferred = regions.includes(wanted) ? wanted : regions.includes(base) ? base : regions[0];
-    const kids = regions.map(l => `<div role="treeitem" id="${id}-${l}" class="lp-opt lp-kid" ${attrs(l)} aria-selected="${l === current}">${row(l, CHOICE_REGIONS[l] ?? CHOICE_NAMES[l])}</div>`).join('');
-    return `<div role="treeitem" id="${id}-all-${base}" class="lp-opt lp-parent${langOf(current) === base ? ' lp-has-current' : ''}" ${attrs(preferred)} aria-selected="false" aria-expanded="false">`
-      + `${row(preferred, LANG_NAMES[base], '<span class="lp-more" aria-hidden="true"></span>')}<div role="group" class="lp-kids" hidden>${kids}</div></div>`;
-  }).join('');
-  return `<div class="lp" data-lang-picker="${esc(name)}" data-align="${align}">`
-    + `<button type="button" class="lp-btn ${esc(className)}" role="combobox" aria-haspopup="tree" aria-expanded="false" aria-controls="${id}" aria-label="${esc(label)}" title="${esc(label)}">`
-    + `${buttonText(current)}</button>`
-    + `<div role="tree" id="${id}" class="lp-list" aria-label="${esc(label)}" tabindex="-1" hidden>${items}</div></div>`;
+  const items = [...new Set(langs.map(langOf))]
+    .map((base: Lang) => {
+      const regions = langs.filter(l => langOf(l) === base);
+      const attrs = (l: LangChoice) => `data-lang="${l}" data-name="${esc(LANG_NAMES[base])}" lang="${locale(l)}"`;
+      if (regions.length === 1) {
+        return `<div role="treeitem" id="${id}-${base}" class="lp-opt" ${attrs(regions[0])} aria-selected="${regions[0] === current}">${row(regions[0], LANG_NAMES[base])}</div>`;
+      }
+      const wanted = langOf(current) === base ? current : browserChoice(base, browser);
+      const preferred = regions.includes(wanted) ? wanted : regions.includes(base) ? base : regions[0];
+      const kids = regions
+        .map(
+          l =>
+            `<div role="treeitem" id="${id}-${l}" class="lp-opt lp-kid" ${attrs(l)} aria-selected="${l === current}">${row(l, CHOICE_REGIONS[l] ?? CHOICE_NAMES[l])}</div>`,
+        )
+        .join('');
+      return (
+        `<div role="treeitem" id="${id}-all-${base}" class="lp-opt lp-parent${langOf(current) === base ? ' lp-has-current' : ''}" ${attrs(preferred)} aria-selected="false" aria-expanded="false">` +
+        `${row(preferred, LANG_NAMES[base], '<span class="lp-more" aria-hidden="true"></span>')}<div role="group" class="lp-kids" hidden>${kids}</div></div>`
+      );
+    })
+    .join('');
+  return (
+    `<div class="lp" data-lang-picker="${esc(name)}" data-align="${align}">` +
+    `<button type="button" class="lp-btn ${esc(className)}" role="combobox" aria-haspopup="tree" aria-expanded="false" aria-controls="${id}" aria-label="${esc(label)}" title="${esc(label)}">` +
+    `${buttonText(current)}</button>` +
+    `<div role="tree" id="${id}" class="lp-list" aria-label="${esc(label)}" tabindex="-1" hidden>${items}</div></div>`
+  );
 }
 
-const CHECK = 'content:"";flex:none;width:.3em;height:.6em;border:solid currentColor;border-width:0 .14em .14em 0;transform:rotate(45deg);translate:0 -.1em';
+const CHECK =
+  'content:"";flex:none;width:.3em;height:.6em;border:solid currentColor;border-width:0 .14em .14em 0;transform:rotate(45deg);translate:0 -.1em';
 /** The styles of the menu; bindLangPickers() adds them to the document. */
 export const LANG_PICKER_CSS = `
 :where(.lp){position:relative;display:inline-block}
@@ -132,8 +158,11 @@ function expand(item: Item, open: boolean): void {
  */
 function place(picker: HTMLElement): void {
   const { button, list } = parts(picker);
-  const r = button.getBoundingClientRect(), gap = 6, margin = 8;
-  const below = innerHeight - r.bottom - gap - margin, above = r.top - gap - margin;
+  const r = button.getBoundingClientRect(),
+    gap = 6,
+    margin = 8;
+  const below = innerHeight - r.bottom - gap - margin,
+    above = r.top - gap - margin;
   const up = below < 220 && above > below;
   list.style.maxHeight = `${Math.min(innerHeight * 0.7, 448, up ? above : below)}px`;
   list.style.top = up ? '' : `${r.bottom + gap}px`;
@@ -177,7 +206,7 @@ function typeAhead(picker: Element, key: string): Item | undefined {
   // Regions share their language's name: only the languages are matched.
   const items = visible(picker).filter(i => !i.classList.contains('lp-kid'));
   const at = active(picker);
-  const from = Math.max(0, items.indexOf(at && at.classList.contains('lp-kid') ? parentOf(at)! : at!));
+  const from = Math.max(0, items.indexOf(at?.classList.contains('lp-kid') ? parentOf(at)! : at!));
   // The same letter again moves on to the next language starting with it.
   const same = [...typed].every(c => c === typed[0]);
   const query = (same ? typed[0] : typed).toLocaleLowerCase();
@@ -190,9 +219,13 @@ function typeAhead(picker: Element, key: string): Item | undefined {
  * choice than the current one; when it returns (or its promise settles) and the menu was drawn again meanwhile,
  * the focus goes back to the new menu's button. Returns a function that stops listening.
  */
-export function bindLangPickers(onChoose: (lang: LangChoice, picker: HTMLElement) => void | Promise<void>, doc: Document = document): () => void {
+export function bindLangPickers(
+  onChoose: (lang: LangChoice, picker: HTMLElement) => void | Promise<void>,
+  doc: Document = document,
+): () => void {
   addStyles(doc);
-  const pickerOf = (t: EventTarget | null): HTMLElement | null => (t instanceof Element ? t.closest<HTMLElement>('[data-lang-picker]') : null);
+  const pickerOf = (t: EventTarget | null): HTMLElement | null =>
+    t instanceof Element ? t.closest<HTMLElement>('[data-lang-picker]') : null;
 
   async function choose(picker: HTMLElement, item: Item | null | undefined): Promise<void> {
     if (!item) return;
@@ -203,14 +236,23 @@ export function bindLangPickers(onChoose: (lang: LangChoice, picker: HTMLElement
     const current = items.find(i => i.getAttribute('aria-selected') === 'true')?.dataset.lang;
     if (!isLangChoice(l) || l === current) return;
     for (const i of items) {
-      if (i.classList.contains('lp-parent')) i.classList.toggle('lp-has-current', i.contains(items.find(k => k.dataset.lang === l && !k.classList.contains('lp-parent')) ?? null));
+      if (i.classList.contains('lp-parent'))
+        i.classList.toggle(
+          'lp-has-current',
+          i.contains(items.find(k => k.dataset.lang === l && !k.classList.contains('lp-parent')) ?? null),
+        );
       else i.setAttribute('aria-selected', String(i.dataset.lang === l));
     }
     button.innerHTML = buttonText(l);
     const key = picker.dataset.langPicker ?? '';
-    try { await onChoose(l, picker); } finally {
+    try {
+      await onChoose(l, picker);
+    } finally {
       if (!picker.isConnected && (doc.activeElement === doc.body || !doc.activeElement?.isConnected)) {
-        [...doc.querySelectorAll<HTMLElement>('[data-lang-picker]')].find(p => p.dataset.langPicker === key)?.querySelector<HTMLElement>('.lp-btn')?.focus();
+        [...doc.querySelectorAll<HTMLElement>('[data-lang-picker]')]
+          .find(p => p.dataset.langPicker === key)
+          ?.querySelector<HTMLElement>('.lp-btn')
+          ?.focus();
       }
     }
   }
@@ -222,12 +264,16 @@ export function bindLangPickers(onChoose: (lang: LangChoice, picker: HTMLElement
     const target = e.target as Element;
     const row = target.closest('.lp-row');
     const item = row?.parentElement as Item | null;
-    if (item && target.closest('.lp-more')) { // the › opens or closes a language's regions
+    if (item && target.closest('.lp-more')) {
+      // the › opens or closes a language's regions
       expand(item, item.getAttribute('aria-expanded') !== 'true');
       setActive(picker, item);
       return;
     }
-    if (item) { void choose(picker, item); return; }
+    if (item) {
+      void choose(picker, item);
+      return;
+    }
     if (target.closest('.lp-btn')) isOpen(picker) ? close(picker) : open(picker);
   };
   const onMove = (e: PointerEvent): void => {
@@ -245,19 +291,40 @@ export function bindLangPickers(onChoose: (lang: LangChoice, picker: HTMLElement
     const go = (i: number) => setActive(picker, items[Math.max(0, Math.min(items.length - 1, i))]);
     const printable = e.key.length === 1 && e.key !== ' ' && !e.altKey;
     const rtl = getComputedStyle(picker).direction === 'rtl';
-    const inward = rtl ? 'ArrowLeft' : 'ArrowRight', outward = rtl ? 'ArrowRight' : 'ArrowLeft';
+    const inward = rtl ? 'ArrowLeft' : 'ArrowRight',
+      outward = rtl ? 'ArrowRight' : 'ArrowLeft';
     // Space while typing a name is part of it when a name goes on with a space ("Kreyòl ayisyen"); otherwise it chooses.
     const typing = Date.now() - typedAt < 500 && items.some(i => nameOf(i).startsWith(`${typed} `.toLocaleLowerCase()));
     if (!isOpen(picker)) {
-      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { open(picker); e.preventDefault(); }
-      else if (e.key === 'Home') { open(picker, visible(picker)[0]); e.preventDefault(); }
-      else if (e.key === 'End') { open(picker); setActive(picker, visible(picker).at(-1)); e.preventDefault(); }
-      else if (printable) { open(picker); setActive(picker, typeAhead(picker, e.key)); e.preventDefault(); }
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        open(picker);
+        e.preventDefault();
+      } else if (e.key === 'Home') {
+        open(picker, visible(picker)[0]);
+        e.preventDefault();
+      } else if (e.key === 'End') {
+        open(picker);
+        setActive(picker, visible(picker).at(-1));
+        e.preventDefault();
+      } else if (printable) {
+        open(picker);
+        setActive(picker, typeAhead(picker, e.key));
+        e.preventDefault();
+      }
       return;
     }
     switch (e.key) {
-      case 'ArrowDown': if (e.altKey) break; go(at + 1); break;
-      case 'ArrowUp': if (e.altKey) { void choose(picker, cur); break; } go(at - 1); break;
+      case 'ArrowDown':
+        if (e.altKey) break;
+        go(at + 1);
+        break;
+      case 'ArrowUp':
+        if (e.altKey) {
+          void choose(picker, cur);
+          break;
+        }
+        go(at - 1);
+        break;
       case inward:
         if (cur && kidsOf(cur)) {
           if (cur.getAttribute('aria-expanded') !== 'true') expand(cur, true);
@@ -268,14 +335,34 @@ export function bindLangPickers(onChoose: (lang: LangChoice, picker: HTMLElement
         if (cur?.getAttribute('aria-expanded') === 'true') expand(cur, false);
         else if (cur && parentOf(cur)) setActive(picker, parentOf(cur));
         break;
-      case 'Home': go(0); break;
-      case 'End': go(items.length - 1); break;
-      case 'PageDown': go(at + 10); break;
-      case 'PageUp': go(at - 10); break;
-      case 'Enter': void choose(picker, cur); break;
-      case ' ': if (typing) { setActive(picker, typeAhead(picker, ' ')); break; } void choose(picker, cur); break;
-      case 'Escape': close(picker); break;
-      case 'Tab': close(picker); return;
+      case 'Home':
+        go(0);
+        break;
+      case 'End':
+        go(items.length - 1);
+        break;
+      case 'PageDown':
+        go(at + 10);
+        break;
+      case 'PageUp':
+        go(at - 10);
+        break;
+      case 'Enter':
+        void choose(picker, cur);
+        break;
+      case ' ':
+        if (typing) {
+          setActive(picker, typeAhead(picker, ' '));
+          break;
+        }
+        void choose(picker, cur);
+        break;
+      case 'Escape':
+        close(picker);
+        break;
+      case 'Tab':
+        close(picker);
+        return;
       default:
         if (!printable) return;
         setActive(picker, typeAhead(picker, e.key));
@@ -288,9 +375,13 @@ export function bindLangPickers(onChoose: (lang: LangChoice, picker: HTMLElement
     if (picker && !picker.contains(e.relatedTarget as Node | null) && e.relatedTarget) close(picker);
   };
   // A press on the list keeps the focus on the button.
-  const onDown = (e: MouseEvent): void => { if ((e.target as Element | null)?.closest?.('.lp-list')) e.preventDefault(); };
+  const onDown = (e: MouseEvent): void => {
+    if ((e.target as Element | null)?.closest?.('.lp-list')) e.preventDefault();
+  };
   // The window scrolls or turns: an open list follows its button.
-  const onMoveWindow = (): void => { for (const p of doc.querySelectorAll<HTMLElement>('[data-lang-picker]')) if (isOpen(p)) place(p); };
+  const onMoveWindow = (): void => {
+    for (const p of doc.querySelectorAll<HTMLElement>('[data-lang-picker]')) if (isOpen(p)) place(p);
+  };
   const win = doc.defaultView ?? window;
 
   doc.addEventListener('mousedown', onDown);

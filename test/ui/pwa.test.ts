@@ -8,11 +8,14 @@ test('the update bar and the offline page have every text in every language', ()
   assert.deepEqual(checkCatalogs(PWA_CATALOGS), []);
 });
 
-test('manifestUrl: one manifest per language, a region using its language\'s', () => {
+test("manifestUrl: one manifest per language, a region using its language's", () => {
   assert.equal(manifestUrl('fr'), '/manifest.fr.webmanifest');
   assert.equal(manifestUrl('en-GB'), '/manifest.en.webmanifest');
 });
 
-test('the bar\'s styles never win over the app\'s', () => {
-  for (const rule of PWA_CSS.trim().split('\n').filter(l => /^:/.test(l))) assert.match(rule, /^:where\(/);
+test("the bar's styles never win over the app's", () => {
+  for (const rule of PWA_CSS.trim()
+    .split('\n')
+    .filter(l => /^:/.test(l)))
+    assert.match(rule, /^:where\(/);
 });

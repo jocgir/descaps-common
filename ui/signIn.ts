@@ -51,8 +51,13 @@ const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => `&#
 const flows = new Map<string, SignInFlow>();
 
 async function defaultRequest<T>(method: 'POST', url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const j = await res.json().catch(() => null) as (T & { error?: string; message?: string }) | null;
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const j = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
   if (!res.ok) throw new Error(j?.error || j?.message || `HTTP ${res.status}`);
   return j as T;
 }
@@ -60,7 +65,10 @@ async function defaultRequest<T>(method: 'POST', url: string, body: unknown): Pr
 /** The flow of an API (one per route, kept while the page lives). */
 export function signInFlow(api: string, request: SignInRequest = defaultRequest, routes?: Partial<SignInRoutes>): SignInFlow {
   let f = flows.get(api);
-  if (!f) { f = new SignInFlow(api, request, routes); flows.set(api, f); }
+  if (!f) {
+    f = new SignInFlow(api, request, routes);
+    flows.set(api, f);
+  }
   return f;
 }
 
@@ -70,7 +78,21 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
   const resume = o.resume ?? !!el.ownerDocument.querySelector('form.si');
   await loadAccountTexts(o.lang);
   const T = (key: AccountTextKey, params: Params = {}): string => esc(accountText(o.lang, key, params));
-  const c: AccountPageClasses = { section: '', title: '', heading: '', button: '', secondary: '', small: '', input: '', label: '', hint: '', error: '', notice: '', tag: '', ...o.classes };
+  const c: AccountPageClasses = {
+    section: '',
+    title: '',
+    heading: '',
+    button: '',
+    secondary: '',
+    small: '',
+    input: '',
+    label: '',
+    hint: '',
+    error: '',
+    notice: '',
+    tag: '',
+    ...o.classes,
+  };
   const cls = (own: string, app: string): string => `class="${esc([own, app].filter(Boolean).join(' '))}"`;
   const flow = signInFlow(o.api, o.request ?? defaultRequest, o.routes);
   if (!flow.email && o.email) flow.email = o.email.trim().toLowerCase();
@@ -79,41 +101,78 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
 
   const status = (text: string): void => {
     if (o.notify) o.notify(text);
-    else { const s = el.querySelector('.si-status'); if (s) s.textContent = text; }
+    else {
+      const s = el.querySelector('.si-status');
+      if (s) s.textContent = text;
+    }
   };
   const field = (id: string, label: string, input: string, after = ''): string =>
     `<div class="ap-field"><label for="${id}" ${cls('', c.label)}>${label}</label>${input}${after}</div>`;
   const user = (): string => `<input type="email" name="username" autocomplete="username" value="${esc(flow.email)}" hidden>`;
   const who = (): string => `<p ${cls('si-who', c.hint)}><b>${esc(flow.email)}</b></p>`;
-  const dev = (code?: string): string => code ? `<p ${cls('si-dev', c.notice)}>${T('emails.devCode', { code })}</p>` : '';
-  const codeField = (): string => field('si-code', T('signin.code'),
-    `<input id="si-code" name="code" ${cls('', c.input)} type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required>`);
-  const newPw = (label: AccountTextKey, required: boolean): string => field('si-new', T(label),
-    `<input id="si-new" name="new-password" ${cls('', c.input)} type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" maxlength="${PASSWORD_MAX}"${required ? ' required' : ''}>`,
-    `<p ${cls('', c.hint)}>${T('password.hint', { min: PASSWORD_MIN })}</p>`);
-  const link = (id: string, key: AccountTextKey): string => `<button type="button" ${cls('si-link', c.small)} data-si="${id}">${T(key)}</button>`;
+  const dev = (code?: string): string => (code ? `<p ${cls('si-dev', c.notice)}>${T('emails.devCode', { code })}</p>` : '');
+  const codeField = (): string =>
+    field(
+      'si-code',
+      T('signin.code'),
+      `<input id="si-code" name="code" ${cls('', c.input)} type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}" required>`,
+    );
+  const newPw = (label: AccountTextKey, required: boolean): string =>
+    field(
+      'si-new',
+      T(label),
+      `<input id="si-new" name="new-password" ${cls('', c.input)} type="password" autocomplete="new-password" minlength="${PASSWORD_MIN}" maxlength="${PASSWORD_MAX}"${required ? ' required' : ''}>`,
+      `<p ${cls('', c.hint)}>${T('password.hint', { min: PASSWORD_MIN })}</p>`,
+    );
+  const link = (id: string, key: AccountTextKey): string =>
+    `<button type="button" ${cls('si-link', c.small)} data-si="${id}">${T(key)}</button>`;
 
   function draw(): void {
-    unbind?.(); unbind = null;
-    const s = flow.step, h = o.heading === 2 ? 'h2' : 'h1';
-    let body = '', submit: AccountTextKey = 'signin.continue';
+    unbind?.();
+    unbind = null;
+    const s = flow.step,
+      h = o.heading === 2 ? 'h2' : 'h1';
+    let body = '',
+      submit: AccountTextKey = 'signin.continue';
     if (s.kind === 'email') {
-      body = `<p ${cls('', c.hint)}>${T('signin.intro')}</p>` + field('si-email', T('signin.email'),
-        `<input id="si-email" name="email" ${cls('', c.input)} type="email" autocomplete="username" maxlength="200" required value="${esc(flow.email)}">`);
+      body =
+        `<p ${cls('', c.hint)}>${T('signin.intro')}</p>` +
+        field(
+          'si-email',
+          T('signin.email'),
+          `<input id="si-email" name="email" ${cls('', c.input)} type="email" autocomplete="username" maxlength="200" required value="${esc(flow.email)}">`,
+        );
     } else if (s.kind === 'password') {
       submit = 'signin.submit';
-      body = user() + who() + field('si-pw', T('signin.password'),
-        `<input id="si-pw" name="password" ${cls('', c.input)} type="password" autocomplete="current-password" maxlength="${PASSWORD_MAX}" required>`);
+      body =
+        user() +
+        who() +
+        field(
+          'si-pw',
+          T('signin.password'),
+          `<input id="si-pw" name="password" ${cls('', c.input)} type="password" autocomplete="current-password" maxlength="${PASSWORD_MAX}" required>`,
+        );
     } else if (s.kind === 'code') {
       submit = s.known ? 'signin.submit' : 'signin.create';
-      body = user() + `<p ${cls('', c.hint)}>${T(s.known ? 'signin.codeSent' : 'signin.codeSentNew', { email: flow.email })}</p>` + dev(s.devCode) + codeField()
-        + (s.known ? '' : `<p ${cls('', c.hint)}>${T('signin.choosePasswordHint')}</p>` + newPw('signin.choosePassword', false));
+      body =
+        user() +
+        `<p ${cls('', c.hint)}>${T(s.known ? 'signin.codeSent' : 'signin.codeSentNew', { email: flow.email })}</p>` +
+        dev(s.devCode) +
+        codeField() +
+        (s.known ? '' : `<p ${cls('', c.hint)}>${T('signin.choosePasswordHint')}</p>` + newPw('signin.choosePassword', false));
     } else {
       submit = 'signin.resetSubmit';
-      body = user() + `<p ${cls('', c.hint)}>${T('signin.resetSent', { email: flow.email })}</p>` + dev(s.devCode) + codeField() + newPw('signin.newPassword', true);
+      body =
+        user() +
+        `<p ${cls('', c.hint)}>${T('signin.resetSent', { email: flow.email })}</p>` +
+        dev(s.devCode) +
+        codeField() +
+        newPw('signin.newPassword', true);
     }
-    const links = s.kind === 'email' ? ''
-      : `<p class="si-links">${s.kind === 'password' ? link('forgot', 'signin.forgot') : ''}${s.kind === 'code' ? link('resend', 'signin.resend') : ''}${link('other', 'signin.other')}</p>`;
+    const links =
+      s.kind === 'email'
+        ? ''
+        : `<p class="si-links">${s.kind === 'password' ? link('forgot', 'signin.forgot') : ''}${s.kind === 'code' ? link('resend', 'signin.resend') : ''}${link('other', 'signin.other')}</p>`;
     el.innerHTML = `<form class="si ap" novalidate data-step="${s.kind}">
       ${o.title === false ? '' : `<${h} ${cls('', h === 'h1' ? c.title : c.heading)}>${T(s.kind === 'reset' ? 'signin.resetTitle' : 'signin.title')}</${h}>`}
       ${o.note ? `<div ${cls('si-note', c.notice)}>${o.note}</div>` : ''}
@@ -130,11 +189,15 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     const err = el.querySelector('.ap-error');
     if (button) button.disabled = true;
     if (err) err.textContent = '';
-    try { await run(); } catch (e) {
+    try {
+      await run();
+    } catch (e) {
       const line = el.querySelector('.ap-error');
       if (line) line.textContent = (e as Error).message;
       el.querySelector<HTMLInputElement>('#si-code, #si-pw')?.select();
-    } finally { if (button?.isConnected) button.disabled = false; }
+    } finally {
+      if (button?.isConnected) button.disabled = false;
+    }
   }
   async function signedIn(r: SignedIn, email: string): Promise<void> {
     if (r.created) status(accountText(o.lang, 'signin.welcome'));
@@ -146,21 +209,41 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     const f = (e.target as Element).closest('form.si');
     if (!f || !el.contains(f)) return;
     e.preventDefault();
-    const button = f.querySelector<HTMLButtonElement>('button[type=submit]'), s = flow.step, email = flow.email;
+    const button = f.querySelector<HTMLButtonElement>('button[type=submit]'),
+      s = flow.step,
+      email = flow.email;
     void act(button, async () => {
-      if (s.kind === 'email') { await flow.start(value('si-email')); draw(); }
-      else if (s.kind === 'password') await signedIn(await flow.password(value('si-pw')), email);
-      else if (s.kind === 'code') await signedIn(await flow.code(value('si-code'), s.known ? undefined : value('si-new') || undefined), email);
-      else { await flow.finishReset(value('si-code'), value('si-new')); draw(); status(accountText(o.lang, 'signin.resetDone')); }
+      if (s.kind === 'email') {
+        await flow.start(value('si-email'));
+        draw();
+      } else if (s.kind === 'password') await signedIn(await flow.password(value('si-pw')), email);
+      else if (s.kind === 'code')
+        await signedIn(await flow.code(value('si-code'), s.known ? undefined : value('si-new') || undefined), email);
+      else {
+        await flow.finishReset(value('si-code'), value('si-new'));
+        draw();
+        status(accountText(o.lang, 'signin.resetDone'));
+      }
     });
   };
   const onClick = (e: Event): void => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button[data-si]');
     if (!b || !el.contains(b)) return;
-    if (b.dataset.si === 'other') { flow.other(); draw(); return; }
+    if (b.dataset.si === 'other') {
+      flow.other();
+      draw();
+      return;
+    }
     void act(b, async () => {
-      if (b.dataset.si === 'forgot') { await flow.forgot(); draw(); }
-      if (b.dataset.si === 'resend') { await flow.resend(); draw(); status(accountText(o.lang, 'signin.resent')); }
+      if (b.dataset.si === 'forgot') {
+        await flow.forgot();
+        draw();
+      }
+      if (b.dataset.si === 'resend') {
+        await flow.resend();
+        draw();
+        status(accountText(o.lang, 'signin.resent'));
+      }
     });
   };
   // A known address: six digits sign in at once (a new one may first choose a password).
@@ -181,6 +264,6 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
       el.removeEventListener('click', onClick);
       el.removeEventListener('input', onInput);
       el.innerHTML = '';
-    }
+    },
   };
 }

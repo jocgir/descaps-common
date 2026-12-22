@@ -37,36 +37,49 @@ const isWrongFile = (res, path) => !isPage(path) && /\btext\/html\b/i.test(res.h
 const fresh = url => new Request(new URL(url, self.location.origin), { credentials: 'omit', cache: 'reload' });
 
 self.addEventListener('install', e => {
-  e.waitUntil((async () => {
-    const cache = await caches.open(SHELL_CACHE);
-    await Promise.all([...SHELL].map(async url => {
-      // A file named by its content (a chunk, /app.js?v=…) that the previous version kept is the same file: no download.
-      const kept = (url.startsWith('/chunks/') || /[?&]v=/.test(url)) && await caches.match(url);
-      if (kept && !isWrongFile(kept, new URL(url, self.location.origin).pathname)) { await cache.put(url, kept); return; }
-      const res = await fetch(fresh(url));
-      if (!cacheable(res)) throw new Error(`${url}: ${res.status}`);
-      // The install fails, the current version stays, and the browser tries again at a next visit.
-      if (isWrongFile(res, new URL(url, self.location.origin).pathname)) throw new Error(`${url}: a page instead of the file`);
-      await cache.put(url, res);
-    }));
-  })());
+  e.waitUntil(
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      await Promise.all(
+        [...SHELL].map(async url => {
+          // A file named by its content (a chunk, /app.js?v=…) that the previous version kept is the same file: no download.
+          const kept = (url.startsWith('/chunks/') || /[?&]v=/.test(url)) && (await caches.match(url));
+          if (kept && !isWrongFile(kept, new URL(url, self.location.origin).pathname)) {
+            await cache.put(url, kept);
+            return;
+          }
+          const res = await fetch(fresh(url));
+          if (!cacheable(res)) throw new Error(`${url}: ${res.status}`);
+          // The install fails, the current version stays, and the browser tries again at a next visit.
+          if (isWrongFile(res, new URL(url, self.location.origin).pathname)) throw new Error(`${url}: a page instead of the file`);
+          await cache.put(url, res);
+        }),
+      );
+    })(),
+  );
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key.startsWith(`${PWA.app}-shell-`) && key !== SHELL_CACHE) await caches.delete(key);
-    await self.clients.claim();
-  })());
+  e.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) if (key.startsWith(`${PWA.app}-shell-`) && key !== SHELL_CACHE) await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  );
 });
 
 // The page's « Reload » button: the waiting worker takes over, the page reloads on controllerchange.
-self.addEventListener('message', e => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
+self.addEventListener('message', e => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
 
 async function page(req) {
   const cache = await caches.open(SHELL_CACHE);
   const index = await cache.match('/');
   if (index) return index;
-  try { return await fetch(req); } catch (err) {
+  try {
+    return await fetch(req);
+  } catch (err) {
     const offline = await cache.match(PWA.offline);
     if (offline) return offline;
     throw err;
@@ -92,7 +105,10 @@ async function font(e) {
     if (cacheable(res)) await cache.put(e.request, res.clone());
     return res;
   });
-  if (hit) { e.waitUntil(update.catch(() => {})); return hit; }
+  if (hit) {
+    e.waitUntil(update.catch(() => {}));
+    return hit;
+  }
   return update;
 }
 
@@ -102,7 +118,10 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
     if (isApi(url.pathname)) return;
-    if (req.mode === 'navigate') { if (isPage(url.pathname)) e.respondWith(page(req)); return; }
+    if (req.mode === 'navigate') {
+      if (isPage(url.pathname)) e.respondWith(page(req));
+      return;
+    }
     const key = url.pathname + url.search;
     // The shell's own files, and the content-named chunks (a language loaded later): kept by this version.
     if (SHELL.has(key) || url.pathname.startsWith('/chunks/')) e.respondWith(shellFile(req, key));
