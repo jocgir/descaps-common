@@ -4,6 +4,9 @@
 // entries are links (role menuitem) that take the focus. Keyboard: Enter, Space or ↓ open on the first entry, ↑ on
 // the last; in the menu ↓ ↑ Home End move, Enter follows, Escape closes (back to the logo), Tab leaves.
 //
+// An app outside the list (no shared sign-in) can have the switcher too: it gives its own name and icon, its menu lists
+// all the apps of the list, and none of them lists it.
+//
 // appSwitcher() returns the HTML, for any template; bindAppSwitchers() listens once on the document, so a header
 // drawn again needs no new binding. Its styles come with bindAppSwitchers(), at no specificity (:where), so an
 // app's own CSS wins (but a closed menu stays hidden, and its entries keep the menu's ink against a page's link colour); --as-bg, --as-ink, --as-line, --as-muted and --as-active
@@ -27,6 +30,12 @@ export const APP_SWITCHER_TEXT: Record<Lang, { label: string; home: string; othe
   ht: { label: 'Chanje aplikasyon', home: 'Akèy', others: 'Lòt aplikasyon yo' },
 };
 
+/** An app outside the list: its name and its icon (a 24×24 inline SVG, safe for innerHTML, drawn like the others'). */
+export interface OutsideApp {
+  name: string;
+  icon: string;
+}
+
 export interface AppSwitcherOptions {
   /** The page's language: the apps' names, addresses and descriptions, and the switcher's words, follow it. */
   lang: LangChoice;
@@ -43,15 +52,17 @@ export interface AppSwitcherOptions {
 const esc = (s: string): string => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let count = 0;
 
-/** The switcher's HTML: the logo as a button, the menu hidden until opened. */
-export function appSwitcher(current: AppId, { lang, logo, home = '/', className = '', menuClass = '' }: AppSwitcherOptions): string {
+/** The switcher's HTML: the logo as a button, the menu hidden until opened. `current` is the app's id, or for an app
+ *  outside the list its name and icon. */
+export function appSwitcher(current: AppId | OutsideApp, { lang, logo, home = '/', className = '', menuClass = '' }: AppSwitcherOptions): string {
   const id = `as${++count}`;
   const l = langOf(lang);
   const t = APP_SWITCHER_TEXT[l];
-  const self = descapsApp(current, l);
+  const own = typeof current === 'string' ? current : null;
+  const self = own ? descapsApp(own, l) : current as OutsideApp;
   const entry = (href: string, icon: string, name: string, line: string, extra = ''): string =>
     `<a role="menuitem" tabindex="-1" class="as-item${extra ? ' as-home' : ''}" href="${esc(href)}"${extra}>${icon}<span class="as-text"><b>${esc(name)}</b><small>${esc(line)}</small></span></a>`;
-  const others = descapsApps(l, current).map(a => entry(a.url, a.icon, a.name, a.description)).join('');
+  const others = descapsApps(l, own).map(a => entry(a.url, a.icon, a.name, a.description)).join('');
   return `<div class="as" data-app-switcher lang="${locale(lang)}">`
     + `<button type="button" class="as-btn ${esc(className)}" aria-haspopup="menu" aria-expanded="false" aria-controls="${id}" aria-label="${esc(`${self.name} · ${t.label}`)}" title="${esc(t.label)}">${logo}</button>`
     + `<div role="menu" id="${id}" class="as-menu ${esc(menuClass)}" aria-label="${esc(t.label)}" hidden>`
