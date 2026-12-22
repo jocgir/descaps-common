@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: accounts, sessions, groups, their members, couples and families.",
@@ -44,6 +44,10 @@
     "./ui/apps": {
       "types": "./dist/ui/appSwitcher.d.ts",
       "default": "./dist/ui/appSwitcher.js"
+    },
+    "./ui/account-menu": {
+      "types": "./dist/ui/accountMenu.d.ts",
+      "default": "./dist/ui/accountMenu.js"
     },
     "./pwa/build": "./pwa/build.mjs",
     "./pwa/testing": "./pwa/testing.mjs",
