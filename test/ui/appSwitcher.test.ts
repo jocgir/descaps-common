@@ -33,3 +33,12 @@ test('the names and words follow the language; the home defaults to /', () => {
   assert.match(html, /href="https:\/\/pie.descaps.ca\/"/);
   assert.match(html, />Other apps</);
 });
+
+test('an app outside the list gives its name and icon; its menu lists every app of the list', () => {
+  const icon = '<svg viewBox="0 0 24 24"></svg>';
+  const html = appSwitcher({ name: 'Pigment', icon }, { lang: 'fr', logo: 'P', home: '#' });
+  assert.match(html, /aria-label="Pigment · Changer d’app"/);
+  assert.match(html, new RegExp(`href="#" aria-current="page">${icon}<span class="as-text"><b>Pigment</b><small>Accueil</small>`));
+  const names = [...html.matchAll(/class="as-item" href="[^"]+">.*?<b>([^<]+)<\/b>/g)].map(m => m[1]);
+  assert.deepEqual(names, ['Potluck', 'Pigeon', 'Popote', 'Pep', 'Ensemble']);
+});
