@@ -29,6 +29,10 @@ function cacheable(res) {
   return true;
 }
 
+/** A page in place of a file: Cloudflare Pages answers a path it does not know with index.html and a 200, so a script
+ *  asked for while a deploy spreads can come back as HTML. Kept, it would break the app for good. */
+const isWrongFile = (res, path) => !isPage(path) && /\btext\/html\b/i.test(res.headers.get('Content-Type') || '');
+
 /** The shell is fetched without cookies and around the HTTP cache: what is kept is never someone's. */
 const fresh = url => new Request(new URL(url, self.location.origin), { credentials: 'omit', cache: 'reload' });
 
@@ -38,9 +42,11 @@ self.addEventListener('install', e => {
     await Promise.all([...SHELL].map(async url => {
       // A file named by its content (a chunk, /app.js?v=…) that the previous version kept is the same file: no download.
       const kept = (url.startsWith('/chunks/') || /[?&]v=/.test(url)) && await caches.match(url);
-      if (kept) { await cache.put(url, kept); return; }
+      if (kept && !isWrongFile(kept, new URL(url, self.location.origin).pathname)) { await cache.put(url, kept); return; }
       const res = await fetch(fresh(url));
       if (!cacheable(res)) throw new Error(`${url}: ${res.status}`);
+      // The install fails, the current version stays, and the browser tries again at a next visit.
+      if (isWrongFile(res, new URL(url, self.location.origin).pathname)) throw new Error(`${url}: a page instead of the file`);
       await cache.put(url, res);
     }));
   })());
@@ -69,10 +75,13 @@ async function page(req) {
 
 async function shellFile(req, key) {
   const cache = await caches.open(SHELL_CACHE);
+  const path = new URL(req.url).pathname;
   const hit = await cache.match(key);
-  if (hit) return hit;
-  const res = await fetch(req);
-  if (cacheable(res)) await cache.put(key, res.clone());
+  if (hit && !isWrongFile(hit, path)) return hit;
+  let res = await fetch(req);
+  // The browser's own cache may hold the wrong answer too: ask again around it.
+  if (isWrongFile(res, path)) res = await fetch(fresh(key));
+  if (cacheable(res) && !isWrongFile(res, path)) await cache.put(key, res.clone());
   return res;
 }
 

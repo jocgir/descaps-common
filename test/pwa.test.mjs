@@ -150,6 +150,50 @@ test('a response that could carry the session is never kept, even for a shell pa
   assert.deepEqual(sw.puts, [], 'an error is not kept');
 });
 
+// Cloudflare Pages answers an unknown path with index.html and a 200: while a deploy spreads, a chunk can be a page.
+const html = () => new Response('<!DOCTYPE html>', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+const js = () => new Response('export {}', { status: 200, headers: { 'Content-Type': 'application/javascript' } });
+const isScript = req => new URL(req.url).pathname.endsWith('.js');
+const file = req => isScript(req) ? js() : /\.[a-z0-9]+$/.test(new URL(req.url).pathname) ? new Response('x', { status: 200, headers: { 'Content-Type': 'image/png' } }) : html();
+
+test('a page in place of a script: the install fails and keeps nothing of it, a later one succeeds', async () => {
+  let spreading = true;
+  const sw = worker(req => isScript(req) && spreading ? html() : file(req));
+  await assert.rejects(sw.install(), /a page instead of the file/);
+  assert.ok(!sw.puts.some(u => new URL(u).pathname.endsWith('.js')));
+  spreading = false;
+  await sw.install();
+  assert.ok(sw.puts.some(u => new URL(u).pathname.startsWith('/chunks/')));
+});
+
+test('a page already kept in place of a script is replaced, at install and when asked for', async () => {
+  const sw = worker(file);
+  await sw.install();
+  const [chunk] = sw.puts.filter(u => new URL(u).pathname.startsWith('/chunks/'));
+  const [name] = (await sw.caches.keys()).filter(k => k.includes('-shell-'));
+  // As an older version left it: its own cache, asked for first, holds the page.
+  const old = await sw.caches.open('an-older-shell');
+  await old.put(chunk, html());
+  sw.caches.map = new Map([['an-older-shell', old], [name, await sw.caches.open(name)]]);
+  await sw.install();
+  const kept = async () => (await (await sw.caches.open(name)).match(chunk)).headers.get('Content-Type');
+  assert.equal(await kept(), 'application/javascript');
+  await (await sw.caches.open(name)).put(chunk, html());
+  const { response } = await sw.fetch(chunk);
+  assert.equal(response.headers.get('Content-Type'), 'application/javascript');
+  assert.equal(await kept(), 'application/javascript');
+});
+
+test('the browser\'s cache holds the page: the script is asked for again around it', async () => {
+  const sw = worker(req => isScript(req) && req.cache === 'reload' ? js() : html());
+  const { response } = await sw.fetch('/chunks/late-ABC.js');
+  assert.equal(response.headers.get('Content-Type'), 'application/javascript');
+  // Still a page around the cache: answered, never kept.
+  const down = worker(() => html());
+  await down.fetch('/chunks/late-ABC.js');
+  assert.deepEqual(down.puts, []);
+});
+
 test('pages: the kept shell at once, the offline page when nothing is kept, other files to the network', async () => {
   let online = true;
   const sw = worker(req => online ? new Response(`net ${new URL(req.url).pathname}`) : Promise.reject(new TypeError('offline')));
