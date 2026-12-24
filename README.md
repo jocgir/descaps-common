@@ -20,7 +20,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/manageApi.ts`: the « Manage the group » handler every app mounts;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), what a new password must be (`passwordRules.ts`) and the breached-password check (`pwned.ts`), images (`images.ts`), the « My account » handler (`api.ts`) and the sign-in handler (`signInApi.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
-- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Pep, Ensemble) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code. `ui/appSwitcher.ts` (`descaps-common/ui/apps`) puts them on the app's logo: see [The app switcher](#the-app-switcher);
+- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Panier, Pep, Ensemble) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code. `ui/appSwitcher.ts` (`descaps-common/ui/apps`) puts them on the app's logo: see [The app switcher](#the-app-switcher);
 - `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
 - `pwa/` and `ui/pwa.ts`: what makes the apps installable (manifests, service worker, the « new version » bar), and `scripts/pwa-icons.mjs` for their icons; see [Installable apps](#installable-apps);
@@ -192,6 +192,10 @@ Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `t
 ### Upgrading to 2.4.1
 
 Nothing to migrate: rebuild and deploy. The service worker no longer keeps a page answered in place of a script (Cloudflare Pages answers an unknown path with `index.html`, for instance while a deploy spreads), and replaces one it already kept. In the app's `_headers`, give `/chunks/*` `Cache-Control: no-cache` rather than `immutable`, so that no other cache keeps it either.
+
+### Upgrading to 2.5.0
+
+Nothing to migrate. Panier (panier.descaps.ca, the shopping list) joins the apps that share sign-in: `descapsApps` lists it, and its id is `panier`. An app that moves to 2.5.0 shows it in its menu.
 
 ### Upgrading to 2.4.0
 
