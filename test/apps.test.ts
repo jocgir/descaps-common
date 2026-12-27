@@ -5,19 +5,19 @@ import { descapsApps, descapsApp, APP_IDS, APP_MESSAGES } from '../apps/index.ts
 import { checkCatalogs } from '../i18n/check.ts';
 import { LANGS } from '../i18n/index.ts';
 
-test('the list: Potluck, Pigeon, Popote, Panier, Pep and Ensemble, without the current app', () => {
+test('the list: Potluck, Pigeon, Popote, Panier, Pep, Ensemble and Popcorn, without the current app', () => {
   assert.deepEqual(
     descapsApps('en').map(a => a.id),
-    ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble'],
+    ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn'],
   );
   assert.deepEqual(
     descapsApps('fr', 'pigeon').map(a => a.id),
-    ['potluck', 'popote', 'panier', 'pep', 'ensemble'],
+    ['potluck', 'popote', 'panier', 'pep', 'ensemble', 'popcorn'],
   );
-  assert.deepEqual(descapsApps('fr', null).length, 6);
+  assert.deepEqual(descapsApps('fr', null).length, 7);
 });
 
-test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon, Panier, Pep and Ensemble keep theirs', () => {
+test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon, Panier, Pep, Ensemble and Popcorn keep theirs', () => {
   assert.deepEqual([descapsApp('popote', 'fr').name, descapsApp('popote', 'fr').url], ['Popote', 'https://popote.descaps.ca/']);
   for (const lang of LANGS.filter(l => l !== 'fr'))
     assert.deepEqual([descapsApp('popote', lang).name, descapsApp('popote', lang).url], ['Pie', 'https://pie.descaps.ca/']);
@@ -27,6 +27,7 @@ test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon, Pan
     assert.deepEqual([descapsApp('panier', lang).name, descapsApp('panier', lang).url], ['Panier', 'https://panier.descaps.ca/']);
     assert.deepEqual([descapsApp('pep', lang).name, descapsApp('pep', lang).url], ['Pep', 'https://pep.descaps.ca/']);
     assert.deepEqual([descapsApp('ensemble', lang).name, descapsApp('ensemble', lang).url], ['Ensemble', 'https://ensemble.descaps.ca/']);
+    assert.deepEqual([descapsApp('popcorn', lang).name, descapsApp('popcorn', lang).url], ['Popcorn', 'https://popcorn.descaps.ca/']);
   }
 });
 
