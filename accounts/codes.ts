@@ -15,20 +15,24 @@ export const CODE_TRIES = 5;
 export const LIMITS = { gapMs: 30000, perEmailHour: 6, perIpHour: 15, perDay: 90 };
 const HOUR = 3600000;
 
-/** A fixed-window counter in the throttle table: counts one more, or refuses past the limit. */
+/** A fixed-window counter in the throttle table: counts one more, or refuses past the limit. One statement, so that
+ *  requests sent at the same time cannot all read the same count and go past it. */
 export async function throttle(db: D1Database, key: string, limit: number, windowMs: number, refusal: MessageKey): Promise<void> {
   const t = Date.now();
-  const row = await db.prepare('SELECT n, start FROM throttle WHERE key=?').bind(key).first<{ n: number; start: number }>();
-  if (row && row.start > t - windowMs) {
-    if (row.n >= limit) refuse(429, refusal);
-    await db.prepare('UPDATE throttle SET n=n+1 WHERE key=?').bind(key).run();
-  } else {
-    await db
-      .prepare('INSERT INTO throttle (key,n,start) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET n=1, start=excluded.start')
-      .bind(key, t)
-      .run();
-  }
+  const r = await db
+    .prepare(
+      `INSERT INTO throttle (key,n,start) VALUES (?1,1,?2)
+       ON CONFLICT(key) DO UPDATE SET n=CASE WHEN throttle.start>?3 THEN throttle.n+1 ELSE 1 END,
+         start=CASE WHEN throttle.start>?3 THEN throttle.start ELSE excluded.start END
+       WHERE throttle.start<=?3 OR throttle.n<?4`,
+    )
+    .bind(key, t, t - windowMs, limit)
+    .run();
+  if (!r.meta.changes) refuse(429, refusal);
 }
+/** Takes back one count of a throttle: what was counted beforehand turned out not to count. */
+export const uncount = (db: D1Database, key: string): D1PreparedStatement =>
+  db.prepare('UPDATE throttle SET n=n-1 WHERE key=? AND n>0').bind(key);
 /** Refuses when a counter is already at its limit, without counting (e.g. before checking a password). */
 export async function underLimit(db: D1Database, key: string, limit: number, windowMs: number, refusal: MessageKey): Promise<void> {
   const row = await db.prepare('SELECT n, start FROM throttle WHERE key=?').bind(key).first<{ n: number; start: number }>();
@@ -66,24 +70,38 @@ export async function issueCode(
   return code;
 }
 
-/** Checks a code. A wrong one counts a try (5 at most); the right one is used up. Returns the account it was issued for. */
+/**
+ * Checks a code: 5 tries at most, then it no longer works; the right one is used up. Returns the account it was issued
+ * for. The try is counted before the code is compared, in one statement: of many requests sent at the same time, only
+ * 5 get an answer. The right code, sent twice at once, works once.
+ */
 export async function checkCode(
   cfg: AccountsConfig,
   o: { email: string; purpose: CodePurpose; code: unknown },
 ): Promise<{ accountId: string | null }> {
-  const { db } = cfg;
+  const { db } = cfg,
+    t = Date.now();
   const row = await db
-    .prepare('SELECT hash, account_id, expires, tries FROM account_codes WHERE email=? AND purpose=?')
-    .bind(o.email, o.purpose)
-    .first<{ hash: string; account_id: string | null; expires: number; tries: number }>();
-  if (!row || row.expires < Date.now()) return refuse(400, 'account.codeExpired');
-  if (row.tries >= CODE_TRIES) refuse(429, 'account.tooManyTries');
-  const code = String(o.code ?? '').replace(/\D/g, '');
-  if (!sameText(await codeHash(cfg, o.purpose, o.email, code), row.hash)) {
-    await db.prepare('UPDATE account_codes SET tries=tries+1 WHERE email=? AND purpose=?').bind(o.email, o.purpose).run();
-    refuse(400, row.tries >= CODE_TRIES - 1 ? 'account.wrongCodeLast' : 'account.wrongCode');
+    .prepare(
+      'UPDATE account_codes SET tries=tries+1 WHERE email=? AND purpose=? AND expires>=? AND tries<? RETURNING hash, account_id, tries',
+    )
+    .bind(o.email, o.purpose, t, CODE_TRIES)
+    .first<{ hash: string; account_id: string | null; tries: number }>();
+  if (!row) {
+    const live = await db
+      .prepare('SELECT 1 FROM account_codes WHERE email=? AND purpose=? AND expires>=?')
+      .bind(o.email, o.purpose, t)
+      .first();
+    return live ? refuse(429, 'account.tooManyTries') : refuse(400, 'account.codeExpired');
   }
-  await db.prepare('DELETE FROM account_codes WHERE email=? AND purpose=?').bind(o.email, o.purpose).run();
+  const code = String(o.code ?? '').replace(/\D/g, '');
+  if (!sameText(await codeHash(cfg, o.purpose, o.email, code), row.hash))
+    refuse(400, row.tries >= CODE_TRIES ? 'account.wrongCodeLast' : 'account.wrongCode');
+  const used = await db
+    .prepare('DELETE FROM account_codes WHERE email=? AND purpose=? AND hash=?')
+    .bind(o.email, o.purpose, row.hash)
+    .run();
+  if (!used.meta.changes) refuse(400, 'account.codeExpired');
   return { accountId: row.account_id };
 }
 /** The addresses an account is confirming (a code sent, not yet entered nor expired). */

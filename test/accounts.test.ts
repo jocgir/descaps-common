@@ -488,3 +488,55 @@ test('migrations 0002 and 0003 on a 1.2.0 database: accounts, addresses and sess
   );
   assert.equal((await sessionAccount(db, req('pl_session=old-token')))!.id, 'a1');
 });
+
+/** How many of these calls ended each way: a refusal's key, or 'ok'. */
+async function outcomes(calls: Promise<unknown>[]): Promise<Record<string, number>> {
+  const n: Record<string, number> = {};
+  for (const r of await Promise.allSettled(calls)) {
+    const k = r.status === 'fulfilled' ? 'ok' : r.reason instanceof Refusal ? r.reason.key : String(r.reason);
+    n[k] = (n[k] ?? 0) + 1;
+  }
+  return n;
+}
+test('codes sent all at once: 5 tries, no more', async () => {
+  const cfg = cfgOf(memoryD1()),
+    email = 'a@x.test';
+  const s = (await startSignIn(cfg, { email, ip: IP })) as { code: string };
+  const wrong = Array.from({ length: 50 }, (_, i) => String((Number(s.code) + 1 + i) % 1e6).padStart(6, '0'));
+  assert.deepEqual(await outcomes(wrong.map(code => finishSignIn(cfg, { email, code }))), {
+    'account.wrongCode': 4,
+    'account.wrongCodeLast': 1,
+    'account.tooManyTries': 45,
+  });
+  await refused(finishSignIn(cfg, { email, code: s.code }), 429, 'account.tooManyTries');
+});
+test('the right code works at the fifth try, and once only when sent twice at once', async () => {
+  const cfg = cfgOf(memoryD1()),
+    email = 'a@x.test';
+  const s = (await startSignIn(cfg, { email, ip: IP })) as { code: string };
+  const bad = s.code === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 4; i++) await refused(finishSignIn(cfg, { email, code: bad }), 400, 'account.wrongCode');
+  assert.equal((await finishSignIn(cfg, { email, code: s.code })).created, true);
+  await unwait(cfg.db);
+  const again = (await startSignIn(cfg, { email, ip: IP })) as { code: string };
+  const twice = await outcomes([1, 2].map(() => finishSignIn(cfg, { email, code: again.code })));
+  assert.deepEqual(twice, { ok: 1, 'account.codeExpired': 1 });
+});
+test('passwords sent all at once: 10 wrong ones per address, no more; the right one is not counted', async () => {
+  const cfg = cfgOf(memoryD1()),
+    email = 'a@x.test',
+    password = 'correct horse battery';
+  await signUp(cfg, email, password);
+  for (let i = 0; i < 12; i++) await passwordSignIn(cfg, { email, password, ip: '10.3.0.1' });
+  const wrong = Array.from({ length: 20 }, (_, i) => passwordSignIn(cfg, { email, password: `wrong ${i}`, ip: `10.4.0.${i}` }));
+  assert.deepEqual(await outcomes(wrong), { 'account.wrongPassword': 10, 'account.tooManyPasswordTries': 10 });
+  // An address at its limit leaves the other people of the same IP address alone.
+  for (let i = 0; i < 35; i++)
+    await refused(passwordSignIn(cfg, { email, password: 'wrong', ip: '10.3.0.1' }), 429, 'account.tooManyPasswordTries');
+  await refused(passwordSignIn(cfg, { email: 'b@x.test', password: 'wrong', ip: '10.3.0.1' }), 400, 'account.wrongPassword');
+});
+test('codes asked all at once: the sending limits hold', async () => {
+  const cfg = cfgOf(memoryD1());
+  const asked = Array.from({ length: 40 }, (_, i) => startSignIn(cfg, { email: `p${i}@x.test`, ip: IP }));
+  assert.deepEqual(await outcomes(asked), { ok: 15, 'account.tooManyCodesDevice': 25 });
+});
