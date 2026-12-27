@@ -15,7 +15,7 @@ import ko from './locales/ko.json' with { type: 'json' };
 import hi from './locales/hi.json' with { type: 'json' };
 import ht from './locales/ht.json' with { type: 'json' };
 
-export const APP_IDS = ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble'] as const;
+export const APP_IDS = ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 /** The one-line descriptions, one catalog per language (keys: the app ids). */
@@ -50,6 +50,10 @@ const ICONS: Record<AppId, string> = {
   ensemble: svg(
     '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
   ),
+  // A box of popcorn.
+  popcorn: svg(
+    '<path d="M5 10h14l-2 11H7zM10 10l.7 11M14 10l-.7 11M5 10a3 3 0 0 1 2.5-4.5A3.5 3.5 0 0 1 12 4a3.5 3.5 0 0 1 4.5 1.5A3 3 0 0 1 19 10"/>',
+  ),
 };
 
 /** Popote's name and address follow the language: Popote (popote.descaps.ca) in French, Pie (pie.descaps.ca) elsewhere. */
@@ -60,6 +64,7 @@ const NAMES: Record<AppId, (lang: Lang) => { name: string; host: string }> = {
   panier: () => ({ name: 'Panier', host: 'panier.descaps.ca' }),
   pep: () => ({ name: 'Pep', host: 'pep.descaps.ca' }),
   ensemble: () => ({ name: 'Ensemble', host: 'ensemble.descaps.ca' }),
+  popcorn: () => ({ name: 'Popcorn', host: 'popcorn.descaps.ca' }),
 };
 
 /** One app in a language. */
