@@ -16,8 +16,10 @@ import { endSessions } from './session.ts';
 import type { AccountsConfig } from './config.ts';
 
 export { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
-/** Wrong passwords allowed per address, then per IP address, in 15 minutes. */
-const PW_LIMITS = { perEmail: 10, perIp: 30, windowMs: 15 * 60000 };
+/** Wrong passwords allowed in 15 minutes: per address, then per IP address, to sign in; per account, to change it. */
+const PW_LIMITS = { perEmail: 10, perIp: 30, perAccount: 10, windowMs: 15 * 60000 };
+/** The counter of wrong current passwords: apart from signing in, so that a stolen session cannot lock its owner out. */
+const changeKey = (accountId: string): string => 'pwset:' + accountId;
 
 interface AccountRow {
   id: string;
@@ -185,11 +187,12 @@ export async function finishReset(cfg: AccountsConfig, o: { email: unknown; code
     await passwordStmt(cfg, a.id, password),
     endSessions(db, a.id),
     db.prepare("DELETE FROM account_codes WHERE email=? AND purpose='signin'").bind(email),
-    db.prepare('DELETE FROM throttle WHERE key=?').bind('pw:' + email),
+    db.prepare('DELETE FROM throttle WHERE key IN (?,?)').bind('pw:' + email, changeKey(a.id)),
   ]);
 }
 /**
- * Sets or changes the password of a signed-in account (the current one is required to change it). The account's other
+ * Sets or changes the password of a signed-in account (the current one is required to change it, its tries limited and
+ * counted beforehand, as for signing in). The account's other
  * sessions end; the one asking stays. From then on, it signs in with its password only.
  */
 export async function setPassword(
@@ -202,8 +205,12 @@ export async function setPassword(
   const a = await db.prepare(`SELECT ${ROW} FROM accounts a WHERE a.id=?`).bind(accountId).first<AccountRow>();
   if (!a) return refuse(404, 'account.notFound');
   const stored = storedOf(a);
-  if (stored && !(await checkPassword(typeof o.current === 'string' ? o.current : '', stored, cfg.secret)))
-    refuse(400, 'account.wrongPassword');
+  if (stored) {
+    const key = changeKey(accountId);
+    await throttle(db, key, PW_LIMITS.perAccount, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+    if (!(await checkPassword(typeof o.current === 'string' ? o.current : '', stored, cfg.secret))) refuse(400, 'account.wrongPassword');
+    await uncount(db, key).run();
+  }
   const emails = await emailsOf(db, accountId);
   if (!emails.length) refuse(400, 'account.confirmedEmailRequired');
   const password = await newPassword(cfg, o.password, emails);

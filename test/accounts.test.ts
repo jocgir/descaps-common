@@ -540,3 +540,22 @@ test('codes asked all at once: the sending limits hold', async () => {
   const asked = Array.from({ length: 40 }, (_, i) => startSignIn(cfg, { email: `p${i}@x.test`, ip: IP }));
   assert.deepEqual(await outcomes(asked), { ok: 15, 'account.tooManyCodesDevice': 25 });
 });
+test('changing the password: 10 wrong current ones, even all at once; signing in is not blocked by them', async () => {
+  const cfg = cfgOf(memoryD1()),
+    email = 'a@x.test',
+    current = 'correct horse battery',
+    next = 'plum kettle orbit';
+  const { accountId } = await signUp(cfg, email, current);
+  // The right one is not counted, even when the new password is refused.
+  for (let i = 0; i < 12; i++)
+    await refused(setPassword(cfg, accountId, { current, password: 'short' }, null), 400, 'account.passwordTooShort');
+  const wrong = Array.from({ length: 20 }, (_, i) => setPassword(cfg, accountId, { current: `wrong ${i}`, password: next }, null));
+  assert.deepEqual(await outcomes(wrong), { 'account.wrongPassword': 10, 'account.tooManyPasswordTries': 10 });
+  await refused(setPassword(cfg, accountId, { current, password: next }, null), 429, 'account.tooManyPasswordTries');
+  assert.equal((await passwordSignIn(cfg, { email, password: current, ip: IP })).accountId, accountId);
+  // A password chosen again by an emailed code starts afresh.
+  await unwait(cfg.db);
+  const reset = (await startReset(cfg, { email, ip: IP }))!;
+  await finishReset(cfg, { email, code: reset.code, password: next });
+  await setPassword(cfg, accountId, { current: next, password: 'violet tundra ferry' }, null);
+});
