@@ -11,7 +11,7 @@ import { refuse, now, normEmail, validEmail } from '../groups/utils.ts';
 import { hashPassword, checkPassword, needsRehash, randomToken as newToken, type PasswordHash } from './crypto.ts';
 import { PASSWORD_MIN, PASSWORD_MAX, obviousPassword } from './passwordRules.ts';
 import { pwnedCount } from './pwned.ts';
-import { issueCode, checkCode, pendingEmails, throttle, underLimit } from './codes.ts';
+import { issueCode, checkCode, pendingEmails, throttle, uncount, underLimit } from './codes.ts';
 import { endSessions } from './session.ts';
 import type { AccountsConfig } from './config.ts';
 
@@ -130,25 +130,30 @@ export async function finishSignIn(
   return { accountId, created: !old };
 }
 
-/** Sign-in with a password. Wrong passwords are limited per address and per IP address. */
+/** Sign-in with a password. Wrong passwords are limited per address and per IP address. Each try is counted before the
+ *  password is checked, so that many sent at once cannot go past the limit, and taken back when it was not a wrong one. */
 export async function passwordSignIn(
   cfg: AccountsConfig,
   o: { email: unknown; password: unknown; ip: string | null },
 ): Promise<{ accountId: string }> {
   const { db } = cfg,
     email = cleanEmail(o.email),
-    ip = 'pwip:' + (o.ip || 'local');
-  await underLimit(db, 'pw:' + email, PW_LIMITS.perEmail, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
-  await underLimit(db, ip, PW_LIMITS.perIp, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+    pwKey = 'pw:' + email,
+    ipKey = 'pwip:' + (o.ip || 'local');
+  // An address already at its limit does not use up the tries of the people behind the same IP address.
+  await underLimit(db, pwKey, PW_LIMITS.perEmail, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+  await throttle(db, ipKey, PW_LIMITS.perIp, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+  await throttle(db, pwKey, PW_LIMITS.perEmail, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
+  const notWrong = (): Promise<unknown> => db.batch([uncount(db, pwKey), uncount(db, ipKey)]);
   const a = await accountOfEmail(db, email);
-  if (a && !a.pw_hash) refuse(400, 'account.useCode');
+  if (a && !a.pw_hash) {
+    await notWrong();
+    refuse(400, 'account.useCode');
+  }
   const stored = a ? storedOf(a) : null;
   const pw = typeof o.password === 'string' ? o.password : '';
-  if (!stored || !(await checkPassword(pw, stored, cfg.secret))) {
-    await throttle(db, 'pw:' + email, Number.MAX_SAFE_INTEGER, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
-    await throttle(db, ip, Number.MAX_SAFE_INTEGER, PW_LIMITS.windowMs, 'account.tooManyPasswordTries');
-    return refuse(400, 'account.wrongPassword');
-  }
+  if (!stored || !(await checkPassword(pw, stored, cfg.secret))) return refuse(400, 'account.wrongPassword');
+  await notWrong();
   // An older hash (fewer iterations, or not peppered) is made again now that the password is known. Only the hash
   // changes: an old password that would not pass today's rules still works.
   if (needsRehash(stored)) await (await passwordStmt(cfg, a!.id, pw)).run();
