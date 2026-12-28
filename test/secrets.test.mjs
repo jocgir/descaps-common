@@ -22,11 +22,11 @@ binding = "PL"
 COOKIE_DOMAIN = ""
 `;
 const VALUES = {
-  'op://descaps/commun/ACCOUNTS_SECRET': 'valeur-secrete-1',
-  'op://descaps/cloudflare/CLOUDFLARE_API_TOKEN': 'valeur-secrete-2',
-  'op://descaps/cloudflare/CLOUDFLARE_ACCOUNT_ID': 'valeur-secrete-3',
-  'op://descaps/app-pigeon/DATABASE_ID': 'id-pigeon',
-  'op://descaps/cloudflare/PL_DATABASE_ID': 'id-potluck',
+  'op://Private/Descaps/ACCOUNTS_SECRET': 'valeur-secrete-1',
+  'op://Private/Descaps/CLOUDFLARE_API_TOKEN': 'valeur-secrete-2',
+  'op://Private/Descaps/CLOUDFLARE_ACCOUNT_ID': 'valeur-secrete-3',
+  'op://Private/Descaps/PIGEON_DATABASE_ID': 'id-pigeon',
+  'op://Private/Descaps/PL_DATABASE_ID': 'id-potluck',
 };
 let dir, vault, pages, github, calls, said, ignored, putFails;
 
@@ -68,16 +68,17 @@ afterEach(() => {
 test('init writes references only, and never over a manifest', () => {
   const m = JSON.parse(file('secrets.json'));
   assert.deepEqual(problems(m), []);
-  assert.equal(m.wrangler.databases.DB, 'op://descaps/app-pigeon/DATABASE_ID');
+  assert.equal(m.wrangler.databases.DB, 'op://Private/Descaps/PIGEON_DATABASE_ID');
   assert.equal(go('init', 'autre'), 2);
   assert.equal(JSON.parse(file('secrets.json')).project, 'essai');
+  assert.equal(manifestFor('mon-app').wrangler.databases.DB, 'op://Private/Descaps/MON_APP_DATABASE_ID');
   assert.throws(() => manifestFor('../x'));
 });
 
 test('a value in the manifest is refused, without repeating it', () => {
   const m = manifestFor('essai');
   m.cloudflare.ACCOUNTS_SECRET = 'valeur-secrete-1';
-  m.local.ACCOUNTS_SECRET = 'op://descaps/commun/ACCOUNTS_SECRET';
+  m.local.ACCOUNTS_SECRET = 'op://Private/Descaps/ACCOUNTS_SECRET';
   assert.equal(problems(m).length, 2);
   writeFileSync(join(dir, 'secrets.json'), JSON.stringify(m));
   assert.equal(go('push', '--yes'), 2);
@@ -85,7 +86,7 @@ test('a value in the manifest is refused, without repeating it', () => {
 });
 
 test('check says what is missing, and 1Password is always asked in the chosen account', () => {
-  delete vault['op://descaps/cloudflare/CLOUDFLARE_API_TOKEN'];
+  delete vault['op://Private/Descaps/CLOUDFLARE_API_TOKEN'];
   pages = ['ACCOUNTS_SECRET'];
   assert.equal(go('check'), 1);
   assert.ok(said.some(l => /missing\s+op:.*API_TOKEN/.test(l)));
@@ -123,7 +124,7 @@ test('push leaves a secret in place, unless --replace names it', () => {
 });
 
 test('push sends nothing when a value is missing or a place cannot be read', () => {
-  delete vault['op://descaps/cloudflare/CLOUDFLARE_ACCOUNT_ID'];
+  delete vault['op://Private/Descaps/CLOUDFLARE_ACCOUNT_ID'];
   assert.equal(go('push', '--yes'), 2);
   assert.deepEqual(sent(), []);
   vault = { ...VALUES };
@@ -147,7 +148,7 @@ test('a failed push says so, without what the tool printed', () => {
 
 test('a Worker has its own secrets', () => {
   const m = manifestFor('essai', 'pigeon');
-  m.workers = { 'worker/wrangler.toml': { VAPID_PRIVATE_KEY: 'op://descaps/commun/ACCOUNTS_SECRET' } };
+  m.workers = { 'worker/wrangler.toml': { VAPID_PRIVATE_KEY: 'op://Private/Descaps/ACCOUNTS_SECRET' } };
   writeFileSync(join(dir, 'secrets.json'), JSON.stringify(m));
   assert.equal(go('push', '--yes'), 0);
   const put = calls.find(c => c.args.includes('VAPID_PRIVATE_KEY'));
@@ -162,7 +163,7 @@ test('local writes test values and wrangler.toml, keeps what is there, and only 
   assert.equal(go('local'), 0);
   assert.equal(file('.dev.vars'), 'ACCOUNTS_SECRET=local-secret\nDEV=1\n');
   assert.match(file('wrangler.toml'), /id-potluck/);
-  assert.ok(!calls.some(c => c.args.includes('op://descaps/commun/ACCOUNTS_SECRET')));
+  assert.ok(!calls.some(c => c.args.includes('op://Private/Descaps/ACCOUNTS_SECRET')));
   writeFileSync(join(dir, '.dev.vars'), 'A=1\n');
   go('local');
   assert.equal(file('.dev.vars'), 'A=1\n');

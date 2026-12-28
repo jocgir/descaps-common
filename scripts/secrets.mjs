@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// An app's secrets, from one 1Password vault (« descaps ») to Cloudflare, GitHub and a local run. Run it in the app:
+// An app's secrets, from one 1Password item (Private/Descaps) to Cloudflare, GitHub and a local run. Run it in the app:
 //   npx descaps-secrets init <project> [--db <app>]  writes secrets.json (--db: the app whose database it shares);
 //   npx descaps-secrets check                        says what is missing in 1Password, Cloudflare and GitHub;
 //   npx descaps-secrets push [--yes] [--replace NAME]  sends what is missing; without --yes, only says what it would do;
@@ -15,9 +15,10 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The 1Password account the vault is in, by its sign-in address: never whichever one `op` would pick. */
+/** The 1Password account the item is in, by its sign-in address: never whichever one `op` would pick. */
 export const ACCOUNT = 'my.1password.com';
-export const VAULT = 'descaps';
+/** The item: each field has the name the code gives its secret; its sections are free. */
+export const ITEM = 'op://Private/Descaps';
 /** In `github`: not a reference, but the wrangler.toml made from wrangler.example.toml. */
 const WRANGLER = 'wrangler';
 const NAME = /^[A-Z][A-Z0-9_]*$/;
@@ -32,16 +33,16 @@ const fail = text => {
 /** The secrets.json of a new app; `db` is the app whose database it uses, itself by default. */
 export function manifestFor(project, db = project) {
   for (const x of [project, db]) if (!PROJECT.test(x || '')) fail('Give the project a name: small letters, digits and hyphens.');
-  const ref = (item, field) => `op://${VAULT}/${item}/${field}`;
+  const ref = field => `${ITEM}/${field}`;
   return {
     project,
-    cloudflare: { ACCOUNTS_SECRET: ref('commun', 'ACCOUNTS_SECRET') },
+    cloudflare: { ACCOUNTS_SECRET: ref('ACCOUNTS_SECRET') },
     github: {
-      CLOUDFLARE_API_TOKEN: ref('cloudflare', 'CLOUDFLARE_API_TOKEN'),
-      CLOUDFLARE_ACCOUNT_ID: ref('cloudflare', 'CLOUDFLARE_ACCOUNT_ID'),
+      CLOUDFLARE_API_TOKEN: ref('CLOUDFLARE_API_TOKEN'),
+      CLOUDFLARE_ACCOUNT_ID: ref('CLOUDFLARE_ACCOUNT_ID'),
       WRANGLER_TOML: WRANGLER,
     },
-    wrangler: { databases: { DB: ref(`app-${db}`, 'DATABASE_ID'), PL: ref('cloudflare', 'PL_DATABASE_ID') }, vars: {} },
+    wrangler: { databases: { DB: ref(`${db.toUpperCase().replaceAll('-', '_')}_DATABASE_ID`), PL: ref('PL_DATABASE_ID') }, vars: {} },
     local: { ACCOUNTS_SECRET: 'local-secret', DEV: '1' },
   };
 }

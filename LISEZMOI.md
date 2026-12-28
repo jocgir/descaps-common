@@ -186,15 +186,19 @@ Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (
 
 ## Les secrets d'une app
 
-Tous les secrets de descaps.ca sont dans un seul coffre de 1Password, `descaps`, du compte personnel (`my.1password.com` ; `DESCAPS_OP_ACCOUNT` en nomme un autre). `npx descaps-secrets` (`scripts/secrets.mjs`), lancé dans le dossier d'une app, les envoie où il faut. Il lui faut `op`, `gh` et wrangler, connectés.
+Tous les secrets de descaps.ca sont dans un seul élément de 1Password, `Descaps`, dans le coffre `Private` du compte personnel (`my.1password.com` ; `DESCAPS_OP_ACCOUNT` en nomme un autre). `npx descaps-secrets` (`scripts/secrets.mjs`), lancé dans le dossier d'une app, les envoie où il faut. Il lui faut `op`, `gh` et wrangler, connectés.
 
-| Élément | Champs |
+Chaque champ porte le nom que le code donne à son secret ; les sections sont libres. La commande ne lit que les champs nommés dans `secrets.json`.
+
+| Champ | Pour |
 |---|---|
-| `commun` | `ACCOUNTS_SECRET` ; pour `scripts/account-mail.mjs`, à la main : `RESEND_KEY`, `MAIL_FROM` |
-| `cloudflare` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PL_DATABASE_ID` (la base commune) |
-| `app-<nom>` | `DATABASE_ID` (la base de l'app) et ce qui lui est propre (`VAPID_PRIVATE_KEY`, `CONFIG_KEY`…) |
+| `ACCOUNTS_SECRET` | toutes les apps qui ont des comptes |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | le déploiement par GitHub Actions |
+| `PL_DATABASE_ID` | la base commune (celle de Potluck) |
+| `<APP>_DATABASE_ID`, p. ex. `PIGEON_DATABASE_ID` | la base d'une app |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | les rappels de Pep |
 
-- `init <projet> [--db <app>]` écrit `secrets.json`, à versionner : où prendre chaque secret (`op://coffre/élément/champ`) et où l'envoyer, jamais une valeur. `--db pigeon` : l'app utilise la base de Pigeon. On y ajoute au besoin d'autres secrets, ceux d'un Worker (`"workers": { "worker/wrangler.toml": { … } }`) et les `[vars]` qui ne sont pas dans `wrangler.example.toml` (`wrangler.vars`).
+- `init <projet> [--db <app>]` écrit `secrets.json`, à versionner : où prendre chaque secret (`op://Private/Descaps/CHAMP`) et où l'envoyer, jamais une valeur. `--db pigeon` : l'app utilise la base de Pigeon. On y ajoute au besoin d'autres secrets, ceux d'un Worker (`"workers": { "worker/wrangler.toml": { … } }`) et les `[vars]` qui ne sont pas dans `wrangler.example.toml` (`wrangler.vars`).
 - `check` dit ce qui manque dans 1Password, Cloudflare et GitHub, et ce qui diffère dans `wrangler.toml`. Il ne compare pas les valeurs : ni Cloudflare ni GitHub ne les redonnent.
 - `push` dit ce qu'il enverrait ; `push --yes` l'envoie. Un secret déjà en place n'est jamais remplacé, sauf si on le nomme : `--replace CLOUDFLARE_API_TOKEN`. **Ne jamais remplacer `ACCOUNTS_SECRET` par une autre valeur** (voir [Mots de passe](#mots-de-passe)).
 - `local` écrit `.dev.vars`, avec les valeurs de test de `secrets.json`, et `wrangler.toml`, fait de `wrangler.example.toml` ; il garde ceux qui existent, sauf avec `--force`.

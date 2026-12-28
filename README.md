@@ -186,15 +186,19 @@ To release a change: merge it here, tag a new version (`git tag v1.1.0 && git pu
 
 ## An app's secrets
 
-All the secrets of descaps.ca are in one 1Password vault, `descaps`, in the personal account (`my.1password.com`; `DESCAPS_OP_ACCOUNT` names another). `npx descaps-secrets` (`scripts/secrets.mjs`), run in an app's folder, sends them where they go. It needs `op`, `gh` and wrangler, signed in.
+All the secrets of descaps.ca are in one 1Password item, `Descaps`, in the `Private` vault of the personal account (`my.1password.com`; `DESCAPS_OP_ACCOUNT` names another). `npx descaps-secrets` (`scripts/secrets.mjs`), run in an app's folder, sends them where they go. It needs `op`, `gh` and wrangler, signed in.
 
-| Item | Fields |
+Each field has the name the code gives its secret; the sections are free. The command reads only the fields named in `secrets.json`.
+
+| Field | For |
 |---|---|
-| `commun` | `ACCOUNTS_SECRET`; for `scripts/account-mail.mjs`, by hand: `RESEND_KEY`, `MAIL_FROM` |
-| `cloudflare` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PL_DATABASE_ID` (the shared database) |
-| `app-<name>` | `DATABASE_ID` (the app's database) and what is its own (`VAPID_PRIVATE_KEY`, `CONFIG_KEY`…) |
+| `ACCOUNTS_SECRET` | every app with accounts |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | deployment by GitHub Actions |
+| `PL_DATABASE_ID` | the shared database (Potluck's) |
+| `<APP>_DATABASE_ID`, e.g. `PIGEON_DATABASE_ID` | an app's database |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Pep's reminders |
 
-- `init <project> [--db <app>]` writes `secrets.json`, to commit: where each secret comes from (`op://vault/item/field`) and where it goes, never a value. `--db pigeon`: the app uses Pigeon's database. Add other secrets to it as needed, those of a Worker (`"workers": { "worker/wrangler.toml": { … } }`) and the `[vars]` that `wrangler.example.toml` does not have (`wrangler.vars`).
+- `init <project> [--db <app>]` writes `secrets.json`, to commit: where each secret comes from (`op://Private/Descaps/FIELD`) and where it goes, never a value. `--db pigeon`: the app uses Pigeon's database. Add other secrets to it as needed, those of a Worker (`"workers": { "worker/wrangler.toml": { … } }`) and the `[vars]` that `wrangler.example.toml` does not have (`wrangler.vars`).
 - `check` says what is missing in 1Password, Cloudflare and GitHub, and what differs in `wrangler.toml`. It does not compare values: neither Cloudflare nor GitHub gives them back.
 - `push` says what it would send; `push --yes` sends it. A secret already in place is never replaced unless named: `--replace CLOUDFLARE_API_TOKEN`. **Never replace `ACCOUNTS_SECRET` with another value** (see [Passwords](#passwords)).
 - `local` writes `.dev.vars`, with the test values of `secrets.json`, and `wrangler.toml`, made from `wrangler.example.toml`; it keeps those that exist, unless `--force`.
