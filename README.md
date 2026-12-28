@@ -184,6 +184,23 @@ import { createGroup, pickLang, Refusal } from 'descaps-common';
 
 To release a change: merge it here, tag a new version (`git tag v1.1.0 && git push --tags`), then bump the tag in each app's `package.json`. To try an unreleased change in an app, run `npm link ../descaps-common` there.
 
+## An app's secrets
+
+All the secrets of descaps.ca are in one 1Password vault, `descaps`, in the personal account (`my.1password.com`; `DESCAPS_OP_ACCOUNT` names another). `npx descaps-secrets` (`scripts/secrets.mjs`), run in an app's folder, sends them where they go. It needs `op`, `gh` and wrangler, signed in.
+
+| Item | Fields |
+|---|---|
+| `commun` | `ACCOUNTS_SECRET`; for `scripts/account-mail.mjs`, by hand: `RESEND_KEY`, `MAIL_FROM` |
+| `cloudflare` | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PL_DATABASE_ID` (the shared database) |
+| `app-<name>` | `DATABASE_ID` (the app's database) and what is its own (`VAPID_PRIVATE_KEY`, `CONFIG_KEY`…) |
+
+- `init <project> [--db <app>]` writes `secrets.json`, to commit: where each secret comes from (`op://vault/item/field`) and where it goes, never a value. `--db pigeon`: the app uses Pigeon's database. Add other secrets to it as needed, those of a Worker (`"workers": { "worker/wrangler.toml": { … } }`) and the `[vars]` that `wrangler.example.toml` does not have (`wrangler.vars`).
+- `check` says what is missing in 1Password, Cloudflare and GitHub, and what differs in `wrangler.toml`. It does not compare values: neither Cloudflare nor GitHub gives them back.
+- `push` says what it would send; `push --yes` sends it. A secret already in place is never replaced unless named: `--replace CLOUDFLARE_API_TOKEN`. **Never replace `ACCOUNTS_SECRET` with another value** (see [Passwords](#passwords)).
+- `local` writes `.dev.vars`, with the test values of `secrets.json`, and `wrangler.toml`, made from `wrangler.example.toml`; it keeps those that exist, unless `--force`.
+
+No value is shown or put on a command line; only the databases' ids go to disk, in `wrangler.toml`.
+
 ## Database changes
 
 `schema.sql` creates a new database. `migrations/` holds what an existing database needs, to run once on Potluck's: `0001-account-lang.sql` (1.2.0) adds `accounts.lang`; `0002-shared-accounts.sql` (1.3.0) adds passwords, `account_emails` (filled with every existing account's address, which counts as confirmed), `account_codes` and `descaps_settings`; `0003-account-center.sql` (1.5.0) adds `accounts.pw_ver` and `accounts.image_id`, `account_images` and `account_app_images`. Migrations only add: apps still on the previous version keep working until they are deployed, and every session stays valid.
@@ -200,6 +217,10 @@ npm run lint
 `npm run lint` checks the code's style and common mistakes with [Biome](https://biomejs.dev) (`biome.json`); `npm run format` fixes what it can.
 
 Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `test/accounts.test.ts` covers sign-up and sign-in by code and by password, the limits, resets, sessions, addresses, membership by confirmed address and the old link ties, invitations, the account emails (the key encrypted, never in clear) and migrations 0002 and 0003 on a 1.2.0 database. `test/account-center.test.ts` covers the password rules, the breached-password check (the service mocked: only the prefix sent, the padding header, a failure or a timeout lets the password through), the pepper and the upgrade of older hashes, the images (types, size, 6 at most, the default, each app's choice, members' images, the cached address), « Sign out of all my devices », the « My account » handler and the avatar copy script. `test/sign-in.test.ts` drives the sign-in steps against `signInApi`: a new account by code with its password, the password step, « Forgot password », « Resend », « Use another address », what a new visit and a redraw keep, the apps' own routes. `test/group-manage.test.ts` covers « Manage the group »: its handler (the view, each change, the app's hooks, the routes that are not its own), its permissions (managers only; a member, a stranger, someone signed out are refused) and the screen's logic. `test/ui/accountPage.test.ts` checks the page's catalogs and the password hint's words. `test/pwa.test.mjs` covers the installable apps: the manifests, `buildPwa` on a made-up `dist/` (the shell taken from `index.html`, the version changing with any file, the missing tags or icons refused), the offline page, and the service worker run against a fake network: the shell kept without cookies, no `/api` request (GET or not, a navigation or not, with a session cookie) ever cached or answered, no private, `no-store`, `Vary: Cookie` or error response kept, the pages opening from the shell offline, a new version waiting, reusing the unchanged files, then removing the old cache. `test/ui/pwa.test.ts` checks the bar's catalogs. `test/ui/signOut.test.ts` checks what `signOut()` sends (`{}` as JSON, which a router refusing other writes accepts) and that it never throws.
+
+### Upgrading to 2.8.0
+
+Nothing to migrate. An app can now take its secrets from 1Password with `npx descaps-secrets`: see [An app's secrets](#an-apps-secrets).
 
 ### Upgrading to 2.7.0
 
