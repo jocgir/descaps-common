@@ -28,13 +28,16 @@ const VALUES = {
   'op://Private/Descaps/PIGEON_DATABASE_ID': 'id-pigeon',
   'op://Private/Descaps/PL_DATABASE_ID': 'id-potluck',
 };
-let dir, vault, pages, github, calls, said, ignored, putFails;
+let locked, dir, vault, pages, github, calls, said, ignored, putFails;
 
 const yes = (out = '') => ({ ok: true, out, err: '' }),
   no = { ok: false, out: '', err: 'refused' };
 function run(cmd, args, { input } = {}) {
   calls.push({ cmd, args, input });
-  if (cmd === 'op') return vault[args.at(-1)] ? yes(vault[args.at(-1)]) : no;
+  if (cmd === 'op') {
+    if (locked) return { ...no, err: 'authorization timeout' };
+    return vault[args.at(-1)] ? yes(vault[args.at(-1)]) : { ...no, err: "item 'Private/Descaps' does not have a field" };
+  }
   if (cmd === 'git') return ignored ? yes() : no;
   if (cmd === 'gh') return args[1] === 'list' ? yes(JSON.stringify(github.map(name => ({ name })))) : yes();
   if (args.includes('list'))
@@ -53,6 +56,7 @@ beforeEach(() => {
   github = [];
   calls = [];
   said = [];
+  locked = false;
   ignored = true;
   putFails = false;
   assert.equal(go('init', 'essai', '--db', 'pigeon'), 0);
@@ -93,6 +97,15 @@ test('check says what is missing, and 1Password is always asked in the chosen ac
   assert.ok(said.some(l => /ok\s+ACCOUNTS_SECRET/.test(l)));
   assert.ok(said.some(l => /missing\s+WRANGLER_TOML/.test(l)));
   assert.ok(calls.filter(c => c.cmd === 'op').every(c => c.args.includes('essai.1password.com')));
+  assert.deepEqual(sent(), []);
+});
+
+test('1Password locked is not a missing field: the command stops at the first try', () => {
+  locked = true;
+  assert.equal(go('check'), 2);
+  assert.ok(!said.some(l => /missing/.test(l)));
+  assert.equal(calls.filter(c => c.cmd === 'op').length, 1);
+  assert.equal(go('push', '--yes'), 2);
   assert.deepEqual(sent(), []);
 });
 

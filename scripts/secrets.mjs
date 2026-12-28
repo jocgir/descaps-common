@@ -163,15 +163,20 @@ export function main(
   let db;
 
   const values = new Map();
-  /** A secret's value, or null when 1Password does not give it; asked once. */
+  /**
+   * A secret's value, or null when its field is not there or empty; asked once. Anything else (1Password locked, its
+   * prompt left unanswered, no such item) stops the command: it says nothing about the field.
+   */
   const read = ref => {
     if (!values.has(ref)) {
       const r = run('op', ['read', '--no-newline', '--account', account, ref], { cwd });
+      if (!r.ok && !/does not have a field/.test(r.err))
+        fail(`1Password (${account}) did not answer: ${r.err.trim() || 'no reason given'}`);
       values.set(ref, r.ok && r.out.trim() ? r.out : null);
     }
     return values.get(ref);
   };
-  const need = ref => read(ref) ?? fail(`1Password does not give ${ref}. Is it filled in, and is op signed in to ${account}?`);
+  const need = ref => read(ref) ?? fail(`1Password (${account}) has nothing in ${ref}.`);
 
   const manifest = () => {
     if (!existsSync(path('secrets.json'))) fail('No secrets.json here: run « init <project> » first.');
