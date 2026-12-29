@@ -23,7 +23,7 @@
 //   POST /passkeys/offered                     the sign-in form offered a passkey: not again ({ ok })
 //   POST /signout-everywhere                   every session of the account ends, this one too; its passkeys stay
 // Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
-import { refuse } from '../groups/utils.ts';
+import { refuse, Refusal } from '../groups/utils.ts';
 import { setAccountLang } from '../groups/account.ts';
 import { isLang, pickLang, type Lang } from '../i18n/index.ts';
 import { descapsApp, type AppId } from '../apps/index.ts';
@@ -107,17 +107,26 @@ export async function accountPageView(
 }
 
 /** Tells the account's confirmed addresses, as they are now, that a passkey was added. The daily limits were checked before
- *  it was (finishAddPasskey); the passkey is already there, so an email that still fails is only logged. */
-async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: string, o: AccountApiOptions): Promise<void> {
+ *  it was (finishAddPasskey); an email that still fails is only logged, unless the day's ran out in the meantime (codes sent
+ *  at the same moment) before anybody was told: the passkey is then taken back. */
+async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: string, id: string, o: AccountApiOptions): Promise<void> {
+  let told = 0,
+    ranOut: unknown = null;
   for (const { email, lang: chosen } of await passkeyAudience(cfg.db, accountId)) {
     const lang = isLang(chosen) ? chosen : pickLang(req),
       app = descapsApp(o.app, lang).name,
       mail = passkeyMail({ app, host: new URL(req.url).host }, lang);
     try {
       await (o.sendNotice ? o.sendNotice(email, mail) : sendAccountMail(cfg, email, mail, app));
+      told++;
     } catch (e) {
       console.log('Passkey notice not sent:', (e as Error).message);
+      if (e instanceof Refusal && e.key === 'account.tooManyMailsToday') ranOut = e;
     }
+  }
+  if (ranOut && !told) {
+    await removePasskey(cfg.db, accountId, id);
+    throw ranOut;
   }
 }
 
@@ -212,8 +221,7 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
     case '/passkeys/options':
       return json(await startAddPasskey(cfg, req, a.id));
     case '/passkeys/add':
-      await finishAddPasskey(cfg, req, a.id, { response: b.response, name: b.name });
-      await tellPasskeyAdded(cfg, req, a.id, o);
+      await tellPasskeyAdded(cfg, req, a.id, await finishAddPasskey(cfg, req, a.id, { response: b.response, name: b.name }), o);
       break;
     case '/passkeys/rename':
       await renamePasskey(cfg.db, a.id, b.id, b.name);

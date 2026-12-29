@@ -29,7 +29,7 @@ export const PASSKEY_NAME_MAX = 60;
 export const PASSKEY_MINUTES = 10;
 /** Per IP address: challenges to sign in (each visit to a sign-in page takes one) and wrong answers, in 15 minutes. Per
  *  account: challenges to add a passkey, in an hour, and passkeys added, in a day. For everyone: emails about added
- *  passkeys, in a day, a third of the day's emails (LIMITS.perDay), so that they never use up the codes'. */
+ *  passkeys, in a day, less than half of the day's (LIMITS.perDay), so that they never use up the codes'. */
 export const PASSKEY_LIMITS = {
   startPerIp: 100,
   wrongPerIp: 30,
@@ -37,7 +37,7 @@ export const PASSKEY_LIMITS = {
   addPerAccount: 20,
   addWindowMs: 3600000,
   addedPerDay: 5,
-  noticesPerDay: 30,
+  noticesPerDay: 40,
 };
 const DAY = 86400000;
 /** ES256 (every device) and RS256 (Windows Hello). */
@@ -165,28 +165,33 @@ export async function finishPasskeySignIn(
 
 // ---------- « My account » ----------
 
-/** Who is told of an added passkey: the account's confirmed addresses, oldest first, 5 at most. */
+/** Who is told of an added passkey: the account's primary address and its oldest one. No more: the emails of a day are few,
+ *  and shared by everyone. */
 export async function passkeyAudience(db: D1Database, accountId: string): Promise<{ email: string; lang: string | null }[]> {
   return (
     await db
       .prepare(
-        'SELECT e.email, a.lang FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE a.id=? ORDER BY e.confirmed, e.email LIMIT 5',
+        'SELECT e.email, a.lang FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE a.id=? ORDER BY e.email=a.email DESC, e.confirmed, e.email LIMIT 2',
       )
       .bind(accountId)
       .all<{ email: string; lang: string | null }>()
   ).results;
 }
 /** Refuses an addition nobody could be told of today: a passkey is never added in silence because the emails ran out.
- *  `count`: the addition is happening, so it counts. */
-async function canBeTold(db: D1Database, accountId: string, count: boolean): Promise<void> {
-  const mails = (await passkeyAudience(db, accountId)).length,
+ *  `count`: the addition is happening, so it counts; returns what takes the count back. On a local run, emails are only
+ *  simulated. */
+async function canBeTold(cfg: AccountsConfig, accountId: string, count: boolean): Promise<D1PreparedStatement[]> {
+  if (cfg.dev) return [];
+  const { db } = cfg,
+    mails = (await passkeyAudience(db, accountId)).length,
     { addedPerDay, noticesPerDay } = PASSKEY_LIMITS;
   await underLimit(db, 'day:app', LIMITS.perDay - mails + 1, DAY, 'account.tooManyMailsToday');
   await underLimit(db, 'day:pkmail', noticesPerDay - mails + 1, DAY, 'account.tooManyMailsToday');
   await underLimit(db, 'pkday:' + accountId, addedPerDay, DAY, 'account.tooManyPasskeyTries');
-  if (!count) return;
+  if (!count) return [];
   await throttle(db, 'pkday:' + accountId, addedPerDay, DAY, 'account.tooManyPasskeyTries');
   for (let i = 0; i < mails; i++) await throttle(db, 'day:pkmail', noticesPerDay, DAY, 'account.tooManyMailsToday');
+  return [uncount(db, 'pkday:' + accountId), ...Array.from({ length: mails }, () => uncount(db, 'day:pkmail'))];
 }
 
 /** An account's passkeys, oldest first. */
@@ -212,7 +217,7 @@ export async function startAddPasskey(cfg: AccountsConfig, req: Request, account
       .all<{ id: string; transports: string | null }>()
   ).results;
   if (have.length >= MAX_PASSKEYS) refuse(400, 'account.tooManyPasskeys', { max: MAX_PASSKEYS });
-  await canBeTold(db, accountId, false); // before the device makes a passkey that would be refused
+  await canBeTold(cfg, accountId, false); // before the device makes a passkey that would be refused
   await throttle(db, 'pkadd:' + accountId, PASSKEY_LIMITS.addPerAccount, PASSKEY_LIMITS.addWindowMs, 'account.tooManyPasskeyTries');
   return {
     challenge: await newChallenge(db, 'add', accountId),
@@ -235,13 +240,13 @@ export const PASSKEY_RP_NAME = 'descaps.ca';
 /** A passkey's name, on one line. */
 const cleanName = (raw: unknown): string | null => clip(text(raw).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' '), PASSKEY_NAME_MAX);
 
-/** The new passkey: checked, then kept for the account. */
+/** The new passkey: checked, then kept for the account. Returns its id. */
 export async function finishAddPasskey(
   cfg: AccountsConfig,
   req: Request,
   accountId: string,
   o: { response: unknown; name: unknown },
-): Promise<void> {
+): Promise<string> {
   const { db } = cfg,
     site = siteOf(cfg, req);
   const expectedChallenge = await useChallenge(db, 'add', accountId, o.response);
@@ -271,9 +276,9 @@ export async function finishAddPasskey(
     console.log('Passkey not added:', (e as Error).message);
     return refuse(400, 'account.passkeyNotAdded');
   }
-  await canBeTold(db, accountId, true);
+  const takeBack = await canBeTold(cfg, accountId, true);
   const transports = Array.isArray(response.response.transports)
-    ? response.response.transports.filter(t => /^[a-z-]{1,20}$/.test(String(t))).slice(0, 8)
+    ? response.response.transports.filter(t => /^[a-z-]{1,20}$/.test(text(t))).slice(0, 8)
     : [];
   // One statement: neither the limit nor another account's passkey can be passed over by requests sent at once.
   const r = await db
@@ -293,7 +298,11 @@ export async function finishAddPasskey(
       MAX_PASSKEYS,
     )
     .run();
-  if (!r.meta.changes) refuse(400, 'account.passkeyNotAdded');
+  if (!r.meta.changes) {
+    if (takeBack.length) await db.batch(takeBack);
+    refuse(400, 'account.passkeyNotAdded');
+  }
+  return credential.id;
 }
 export async function renamePasskey(db: D1Database, accountId: string, id: unknown, name: unknown): Promise<void> {
   const n = cleanName(name) ?? refuse(400, 'account.passkeyNameRequired');
@@ -308,15 +317,18 @@ export async function removePasskey(db: D1Database, accountId: string, id: unkno
 
 // ---------- offering one after a sign-in by code ----------
 
-/** Whether to offer a passkey to an account that just signed in by code: once per account, never if it has one. */
+/** Whether to offer a passkey to an account that just signed in by code: once per account, never if it has one, and not on
+ *  a day when one could not be added (refused, then): the offer would be lost. */
 export async function offerPasskey(cfg: AccountsConfig, req: Request, accountId: string): Promise<boolean> {
   if (!passkeySite(req.url, cfg.dev)) return false;
-  return !!(await cfg.db
+  const offer = !!(await cfg.db
     .prepare(
       'SELECT 1 FROM accounts WHERE id=?1 AND passkey_asked IS NULL AND NOT EXISTS (SELECT 1 FROM account_passkeys WHERE account_id=?1)',
     )
     .bind(accountId)
     .first());
+  if (offer) await canBeTold(cfg, accountId, false);
+  return offer;
 }
 /** The offer was shown: it is not made again, in any app. */
 export async function passkeyOffered(db: D1Database, accountId: string): Promise<void> {

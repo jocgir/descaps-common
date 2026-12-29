@@ -327,11 +327,14 @@ test('adding needs a session and a confirmed address, the way back in', async ()
   assert.equal(cfg.dev, false);
 });
 
-test('an email tells every confirmed address that a passkey was added, without the name its maker chose', async () => {
+test('an email tells the primary address and the oldest one that a passkey was added, without the name its maker chose', async () => {
   const { db, cfg, b, a } = setup();
   await b.signIn('jo@x.test');
   const id = (await b.account())!.id;
-  sql(db, `INSERT INTO account_emails (email,account_id,confirmed) VALUES ('jo2@x.test','${id}','2999-01-01')`);
+  sql(
+    db,
+    `INSERT INTO account_emails (email,account_id,confirmed) VALUES ('jo2@x.test','${id}','2999-01-01'), ('jo3@x.test','${id}','2999-01-02')`,
+  );
   await b.add(a, 'Click http://evil.test');
   assert.deepEqual(
     b.notices.map(n => n.to),
@@ -420,6 +423,35 @@ test('added passkeys never use up the codes’ emails, and none is added that no
   assert.deepEqual([names(), b.notices.length], [0, told]);
 });
 
+test('the emails running out at the very moment a passkey is added take it back; a refused one does not count', async () => {
+  const { db, cfg, b, a } = setup();
+  await b.signIn('jo@x.test');
+  const o = await b.call<PasskeyCreation>('/api/account/passkeys/options');
+  const add = (response: unknown) =>
+    accountApi(cfg, new Request(POTLUCK + '/api/account/passkeys/add', { method: 'POST', headers: { cookie: b.cookie } }), {
+      app: 'potluck',
+      path: '/passkeys/add',
+      body: { response, name: 'x' },
+      imageBase: '/',
+      sendCode: async () => ({}),
+      sendNotice: async () => {
+        throw new Refusal(429, 'account.tooManyMailsToday');
+      },
+    });
+  const count = () => rows(db, "SELECT SUM(n) n FROM throttle WHERE key LIKE 'pkday:%' OR key='day:pkmail'")[0].n;
+  await assert.rejects(add(await a.create(o)), (e: unknown) => e instanceof Refusal && e.key === 'account.tooManyMailsToday');
+  assert.equal(rows(db, 'SELECT id FROM account_passkeys').length, 0);
+  // Already registered: refused, and not counted.
+  await b.add(a);
+  const before = count();
+  const again = await b.call<PasskeyCreation>('/api/account/passkeys/options');
+  await assert.rejects(
+    b.call('/api/account/passkeys/add', { response: await new Authenticator(POTLUCK).create(again, { id: a.passkeys.at(-1)!.id }) }),
+    /account\.passkeyNotAdded/,
+  );
+  assert.equal(count(), before);
+});
+
 test('a request from another site’s page is refused, by both handlers; the app’s own pages and other programs pass', async () => {
   const { cfg, b, a } = setup();
   await b.signIn('jo@x.test');
@@ -455,6 +487,7 @@ test('ids and names that are not texts are refused, not crashed on', async () =>
   await b.signIn('jo@x.test');
   await b.add(a);
   const odd = { toString: 1, valueOf: 1 };
+  await assert.rejects(b.call('/api/auth/start', { email: odd }), /account\./);
   await assert.rejects(b.call('/api/account/passkeys/rename', { id: odd, name: 'x' }), /account\.passkeyNotFound/);
   await assert.rejects(b.call('/api/account/passkeys/rename', { id: a.passkeys[0].id, name: odd }), /account\.passkeyNameRequired/);
   await assert.rejects(b.call('/api/account/passkeys/remove', { id: odd }), /account\.passkeyNotFound/);
