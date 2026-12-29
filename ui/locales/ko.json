@@ -105,6 +105,7 @@
   "signin.resend": "코드 다시 보내기",
   "signin.resent": "새 코드를 보냈습니다",
   "signin.resetSent": "{email}에 비밀번호가 있는 계정이 있다면 새 비밀번호를 정하는 코드를 방금 보냈습니다.",
+  "signin.resetPasskeys": "패스키가 있으면 삭제됩니다. 그 후 새로 추가할 수 있습니다.",
   "signin.newPassword": "새 비밀번호",
   "signin.resetSubmit": "비밀번호 저장",
   "signin.resetDone": "비밀번호를 바꿨습니다. 새 비밀번호로 로그인하세요.",

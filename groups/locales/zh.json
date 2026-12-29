@@ -83,5 +83,10 @@
   "account.passkeyNotFound": "此通行密钥不在你的账户中",
   "mail.passkey.subject": "你的账户添加了一个通行密钥",
   "mail.passkey.intro": "刚刚通过 {app}（{host}）为你的账户添加了一个通行密钥（面容、指纹、安全密钥等）。它可以登录 descaps.ca 的所有应用。",
-  "mail.passkey.outro": "如果不是你本人操作：请打开“我的账户”，移除此通行密钥，然后在所有设备上退出登录。重新登录后，如有密码请更改，并确认没有留下陌生的邮箱地址或通行密钥。"
+  "mail.passkey.outro": "如果不是你本人操作：请打开“我的账户”，移除此通行密钥，然后在所有设备上退出登录。重新登录后，如有密码请更改，并确认没有留下陌生的邮箱地址或通行密钥。",
+  "mail.address.subject": "你账户的邮箱地址有变动",
+  "mail.address.added": "刚刚通过 {app}（{host}）将地址 {email} 添加到你的账户。它可用于登录。",
+  "mail.address.removed": "刚刚通过 {app}（{host}）从你的账户移除了地址 {email}。它不能再用于登录。",
+  "mail.address.primary": "地址 {email} 现在是你账户的主要地址。此更改通过 {app}（{host}）完成。",
+  "mail.address.outro": "如果不是你本人操作：请立即用仍属于你的地址登录，并打开“我的账户”。移除陌生的地址和通行密钥，然后在所有设备上退出登录。重新登录后，如有密码请更改。"
 }

@@ -105,6 +105,7 @@
   "signin.resend": "重新发送验证码",
   "signin.resent": "新验证码已发送",
   "signin.resetSent": "如果 {email} 有设密码的账户，用于设置新密码的验证码刚刚已发送过去。",
+  "signin.resetPasskeys": "你的通行密钥（如有）将被移除：之后可以添加新的。",
   "signin.newPassword": "新密码",
   "signin.resetSubmit": "保存密码",
   "signin.resetDone": "密码已更改。请用新密码登录。",

@@ -184,7 +184,7 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
       submit = 'signin.resetSubmit';
       body =
         user() +
-        `<p ${cls('', c.hint)}>${T('signin.resetSent', { email: flow.email })}</p>` +
+        `<p ${cls('', c.hint)}>${T('signin.resetSent', { email: flow.email })} ${T('signin.resetPasskeys')}</p>` +
         dev(s.devCode) +
         codeField() +
         newPw('signin.newPassword', true);

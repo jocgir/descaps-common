@@ -12,6 +12,7 @@ import { hashPassword, checkPassword, needsRehash, randomToken as newToken, type
 import { PASSWORD_MIN, PASSWORD_MAX, obviousPassword } from './passwordRules.ts';
 import { pwnedCount } from './pwned.ts';
 import { issueCode, checkCode, pendingEmails, throttle, uncount, underLimit } from './codes.ts';
+import { addressLimit, canBeTold, noticeAudience } from './notices.ts';
 import { endSessions } from './session.ts';
 import type { AccountsConfig } from './config.ts';
 
@@ -82,6 +83,7 @@ const passwordStmt = async (cfg: AccountsConfig, accountId: string, password: st
 const claimStmt = (db: D1Database, accountId: string, email: string): D1PreparedStatement =>
   db
     .prepare(`UPDATE members SET email=?1 WHERE account_id=?2 AND email IS NULL AND active=1
+    AND EXISTS (SELECT 1 FROM account_emails WHERE email=?1 AND account_id=?2)
     AND NOT EXISTS (SELECT 1 FROM members o WHERE o.group_id=members.group_id AND o.email=?1)`)
     .bind(email, accountId);
 
@@ -186,6 +188,10 @@ export async function finishReset(cfg: AccountsConfig, o: { email: unknown; code
   await db.batch([
     await passwordStmt(cfg, a.id, password),
     endSessions(db, a.id),
+    // Whoever got in may have added one, which would outlive the reset. The owner adds theirs again.
+    db.prepare('DELETE FROM account_passkeys WHERE account_id=?').bind(a.id),
+    db.prepare('DELETE FROM passkey_challenges WHERE account_id=?').bind(a.id),
+    db.prepare("DELETE FROM account_codes WHERE account_id=? AND purpose='add'").bind(a.id),
     db.prepare("DELETE FROM account_codes WHERE email=? AND purpose='signin'").bind(email),
     db.prepare('DELETE FROM throttle WHERE key IN (?,?)').bind('pw:' + email, changeKey(a.id)),
   ]);
@@ -239,6 +245,10 @@ export async function accountEmails(db: D1Database, accountId: string): Promise<
     password: !!a?.pw_hash,
   };
 }
+/** Refuses an address nobody could be told of today (notices.ts): the account's other addresses are. */
+const canTellAddress = async (cfg: AccountsConfig, accountId: string, count: boolean, codes = 0): Promise<D1PreparedStatement[]> =>
+  canBeTold(cfg, (await noticeAudience(cfg.db, accountId)).length, addressLimit(accountId), count, codes);
+
 /** Adds an address: a code is sent to it; it counts once the code is entered (finishAddEmail). */
 export async function startAddEmail(
   cfg: AccountsConfig,
@@ -248,23 +258,52 @@ export async function startAddEmail(
   const email = cleanEmail(o.email);
   const owner = await accountOfEmail(cfg.db, email);
   if (owner) refuse(409, owner.id === accountId ? 'account.emailAlreadyYours' : 'account.emailTaken');
+  await canTellAddress(cfg, accountId, false, 1); // before a code is sent for an address that would be refused
   return { email, code: await issueCode(cfg, { email, purpose: 'add', ip: o.ip, accountId }) };
 }
 /** The code of an added address: it is confirmed. An account without a primary address (made by an old member link)
- *  takes it as its primary one, and its linked members without an address get it. */
-export async function finishAddEmail(cfg: AccountsConfig, accountId: string, o: { email: unknown; code: unknown }): Promise<void> {
+ *  takes it as its primary one, and its linked members without an address get it. `tell` sends the notices before that and
+ *  returns how many went out. `session`: the session that asks (its hash), which must still be open once they have: resetting
+ *  the password meanwhile ends it. */
+export async function finishAddEmail(
+  cfg: AccountsConfig,
+  accountId: string,
+  o: { email: unknown; code: unknown; tell?: () => Promise<number>; session?: string },
+): Promise<void> {
   const { db } = cfg,
     email = cleanEmail(o.email);
+  await canTellAddress(cfg, accountId, false);
   const { accountId: forAccount } = await checkCode(cfg, { email, purpose: 'add', code: o.code });
   if (forAccount !== accountId) refuse(400, 'account.codeExpired');
   if (await accountOfEmail(db, email)) refuse(409, 'account.emailTaken'); // confirmed elsewhere in the meantime
   const taken = await db.prepare('SELECT id FROM accounts WHERE email=? AND id<>?').bind(email, accountId).first();
   if (taken) refuse(409, 'account.emailTaken');
-  await db.batch([
-    db.prepare('INSERT INTO account_emails (email,account_id,confirmed) VALUES (?,?,?)').bind(email, accountId, now()),
-    db.prepare('UPDATE accounts SET email=? WHERE id=? AND email IS NULL').bind(email, accountId),
-    claimStmt(db, accountId, email),
-  ]);
+  const takeBack = await canTellAddress(cfg, accountId, true);
+  let told = 0;
+  try {
+    told = (await o.tell?.()) ?? 0;
+    const [added] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO account_emails (email,account_id,confirmed) SELECT ?1,?2,?3
+           WHERE ?4 IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE hash=?4 AND account_id=?2)
+           RETURNING email`,
+        )
+        .bind(email, accountId, now(), o.session ?? null),
+      db
+        .prepare(
+          `UPDATE accounts SET email=?1 WHERE id=?2 AND email IS NULL
+           AND EXISTS (SELECT 1 FROM account_emails WHERE email=?1 AND account_id=?2)`,
+        )
+        .bind(email, accountId),
+      claimStmt(db, accountId, email),
+    ]);
+    if (!added.results.length) refuse(401, 'account.signInRequired');
+  } catch (e) {
+    if (!told && takeBack.length) await db.batch(takeBack); // emails that went out count, whatever came of the address
+    if (await accountOfEmail(db, email)) refuse(409, 'account.emailTaken'); // confirmed elsewhere at the same moment
+    throw e;
+  }
 }
 /** Removes a confirmed address (not the primary one: make another primary first). */
 export async function removeEmail(db: D1Database, accountId: string, raw: unknown): Promise<void> {

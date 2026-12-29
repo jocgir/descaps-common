@@ -12,7 +12,8 @@ import { refuse, now, clip } from '../groups/utils.ts';
 import { message } from '../groups/messages.ts';
 import type { Lang } from '../i18n/index.ts';
 import { sha256, randomToken } from './crypto.ts';
-import { LIMITS, throttle, uncount, underLimit } from './codes.ts';
+import { throttle, uncount } from './codes.ts';
+import { canBeTold, noticeAudience } from './notices.ts';
 import { needConfirmedEmail } from './accounts.ts';
 import { mailText, type Mail } from './mail.ts';
 import { passkeySite, type PasskeySite } from './passkeySite.ts';
@@ -28,8 +29,7 @@ export const PASSKEY_NAME_MAX = 60;
 /** How long a challenge lives. */
 export const PASSKEY_MINUTES = 10;
 /** Per IP address: challenges to sign in (each visit to a sign-in page takes one) and wrong answers, in 15 minutes. Per
- *  account: challenges to add a passkey, in an hour, and passkeys added, in a day. For everyone: emails about added
- *  passkeys, in a day, less than half of the day's (LIMITS.perDay), so that they never use up the codes'. */
+ *  account: challenges to add a passkey, in an hour, and passkeys added, in a day. */
 export const PASSKEY_LIMITS = {
   startPerIp: 100,
   wrongPerIp: 30,
@@ -37,9 +37,7 @@ export const PASSKEY_LIMITS = {
   addPerAccount: 20,
   addWindowMs: 3600000,
   addedPerDay: 5,
-  noticesPerDay: 40,
 };
-const DAY = 86400000;
 /** ES256 (every device) and RS256 (Windows Hello). */
 const ALGORITHMS = [-7, -257];
 
@@ -165,34 +163,14 @@ export async function finishPasskeySignIn(
 
 // ---------- « My account » ----------
 
-/** Who is told of an added passkey: the account's primary address and its oldest one. No more: the emails of a day are few,
- *  and shared by everyone. */
-export async function passkeyAudience(db: D1Database, accountId: string): Promise<{ email: string; lang: string | null }[]> {
-  return (
-    await db
-      .prepare(
-        'SELECT e.email, a.lang FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE a.id=? ORDER BY e.email=a.email DESC, e.confirmed, e.email LIMIT 2',
-      )
-      .bind(accountId)
-      .all<{ email: string; lang: string | null }>()
-  ).results;
-}
-/** Refuses an addition nobody could be told of today: a passkey is never added in silence because the emails ran out.
- *  `count`: the addition is happening, so it counts; returns what takes the count back. On a local run, emails are only
- *  simulated. */
-async function canBeTold(cfg: AccountsConfig, accountId: string, count: boolean): Promise<D1PreparedStatement[]> {
-  if (cfg.dev) return [];
-  const { db } = cfg,
-    mails = (await passkeyAudience(db, accountId)).length,
-    { addedPerDay, noticesPerDay } = PASSKEY_LIMITS;
-  await underLimit(db, 'day:app', LIMITS.perDay - mails + 1, DAY, 'account.tooManyMailsToday');
-  await underLimit(db, 'day:pkmail', noticesPerDay - mails + 1, DAY, 'account.tooManyMailsToday');
-  await underLimit(db, 'pkday:' + accountId, addedPerDay, DAY, 'account.tooManyPasskeyTries');
-  if (!count) return [];
-  await throttle(db, 'pkday:' + accountId, addedPerDay, DAY, 'account.tooManyPasskeyTries');
-  for (let i = 0; i < mails; i++) await throttle(db, 'day:pkmail', noticesPerDay, DAY, 'account.tooManyMailsToday');
-  return [uncount(db, 'pkday:' + accountId), ...Array.from({ length: mails }, () => uncount(db, 'day:pkmail'))];
-}
+/** Refuses an addition nobody could be told of today (notices.ts). `count`: the addition is happening, so it counts. */
+const canTellPasskey = async (cfg: AccountsConfig, accountId: string, count: boolean): Promise<D1PreparedStatement[]> =>
+  canBeTold(
+    cfg,
+    (await noticeAudience(cfg.db, accountId)).length,
+    { key: 'pkday:' + accountId, perDay: PASSKEY_LIMITS.addedPerDay, refusal: 'account.tooManyPasskeyTries' },
+    count,
+  );
 
 /** An account's passkeys, oldest first. */
 export async function accountPasskeys(db: D1Database, accountId: string): Promise<PasskeyView[]> {
@@ -217,7 +195,7 @@ export async function startAddPasskey(cfg: AccountsConfig, req: Request, account
       .all<{ id: string; transports: string | null }>()
   ).results;
   if (have.length >= MAX_PASSKEYS) refuse(400, 'account.tooManyPasskeys', { max: MAX_PASSKEYS });
-  await canBeTold(cfg, accountId, false); // before the device makes a passkey that would be refused
+  await canTellPasskey(cfg, accountId, false); // before the device makes a passkey that would be refused
   await throttle(db, 'pkadd:' + accountId, PASSKEY_LIMITS.addPerAccount, PASSKEY_LIMITS.addWindowMs, 'account.tooManyPasskeyTries');
   return {
     challenge: await newChallenge(db, 'add', accountId),
@@ -240,12 +218,13 @@ export const PASSKEY_RP_NAME = 'descaps.ca';
 /** A passkey's name, on one line. */
 const cleanName = (raw: unknown): string | null => clip(text(raw).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' '), PASSKEY_NAME_MAX);
 
-/** The new passkey: checked, then kept for the account. Returns its id. */
+/** The new passkey: checked, then kept for the account. Returns its id. `session`: the session that asks (its hash), which
+ *  must still be open: resetting the password meanwhile ends it, and removes the passkeys. */
 export async function finishAddPasskey(
   cfg: AccountsConfig,
   req: Request,
   accountId: string,
-  o: { response: unknown; name: unknown },
+  o: { response: unknown; name: unknown; session: string },
 ): Promise<string> {
   const { db } = cfg,
     site = siteOf(cfg, req);
@@ -276,7 +255,7 @@ export async function finishAddPasskey(
     console.log('Passkey not added:', (e as Error).message);
     return refuse(400, 'account.passkeyNotAdded');
   }
-  const takeBack = await canBeTold(cfg, accountId, true);
+  const takeBack = await canTellPasskey(cfg, accountId, true);
   const transports = Array.isArray(response.response.transports)
     ? response.response.transports.filter(t => /^[a-z-]{1,20}$/.test(text(t))).slice(0, 8)
     : [];
@@ -285,6 +264,7 @@ export async function finishAddPasskey(
     .prepare(
       `INSERT INTO account_passkeys (id,account_id,name,public_key,counter,transports,created)
        SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE (SELECT COUNT(*) FROM account_passkeys WHERE account_id=?2)<?8
+         AND EXISTS (SELECT 1 FROM sessions WHERE hash=?9 AND account_id=?2)
        ON CONFLICT(id) DO NOTHING`,
     )
     .bind(
@@ -296,6 +276,7 @@ export async function finishAddPasskey(
       transports.join(',') || null,
       now(),
       MAX_PASSKEYS,
+      o.session,
     )
     .run();
   if (!r.meta.changes) {
@@ -327,7 +308,7 @@ export async function offerPasskey(cfg: AccountsConfig, req: Request, accountId:
     )
     .bind(accountId)
     .first());
-  if (offer) await canBeTold(cfg, accountId, false);
+  if (offer) await canTellPasskey(cfg, accountId, false);
   return offer;
 }
 /** The offer was shown: it is not made again, in any app. */

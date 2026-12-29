@@ -9,6 +9,7 @@ import { memoryD1, rows, sql } from './d1.ts';
 import { Authenticator, type Twist } from './authenticator.ts';
 import {
   MAX_PASSKEYS,
+  NOTICES_PER_DAY,
   PASSKEY_LIMITS,
   PASSKEY_ORIGINS,
   accountApi,
@@ -408,7 +409,7 @@ test('added passkeys never use up the codes’ emails, and none is added that no
   const early = await b.call<PasskeyCreation>('/api/account/passkeys/options');
   const told = b.notices.length;
   for (const [key, n] of [
-    ['day:pkmail', PASSKEY_LIMITS.noticesPerDay - 1],
+    ['day:pkmail', NOTICES_PER_DAY - 1],
     ['day:app', LIMITS.perDay - 1],
   ] as const) {
     sql(db, `INSERT OR REPLACE INTO throttle (key,n,start) VALUES ('${key}',${n},${Date.now()})`);

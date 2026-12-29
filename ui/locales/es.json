@@ -105,6 +105,7 @@
   "signin.resend": "Enviar el código otra vez",
   "signin.resent": "Nuevo código enviado",
   "signin.resetSent": "Si {email} tiene una cuenta con contraseña, acabamos de enviar allí un código para elegir una nueva.",
+  "signin.resetPasskeys": "Tus llaves de acceso, si tienes, se quitarán: después podrás añadir otras.",
   "signin.newPassword": "Nueva contraseña",
   "signin.resetSubmit": "Guardar la contraseña",
   "signin.resetDone": "Contraseña cambiada. Inicia sesión con ella.",

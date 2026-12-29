@@ -83,5 +83,10 @@
   "account.passkeyNotFound": "Esta chave de acesso não está na sua conta",
   "mail.passkey.subject": "Uma chave de acesso foi adicionada à sua conta",
   "mail.passkey.intro": "Uma chave de acesso (rosto, impressão digital, chave de segurança…) acaba de ser adicionada à sua conta a partir de {app} ({host}). Ela permite entrar em todos os aplicativos de descaps.ca.",
-  "mail.passkey.outro": "Se não foi você: abra “Minha conta”, remova esta chave de acesso e desconecte todos os seus dispositivos. Entre de novo, troque sua senha se tiver uma e verifique se não resta nenhum endereço ou chave de acesso desconhecido."
+  "mail.passkey.outro": "Se não foi você: abra “Minha conta”, remova esta chave de acesso e desconecte todos os seus dispositivos. Entre de novo, troque sua senha se tiver uma e verifique se não resta nenhum endereço ou chave de acesso desconhecido.",
+  "mail.address.subject": "Um endereço da sua conta mudou",
+  "mail.address.added": "O endereço {email} acabou de ser adicionado à sua conta pelo {app} ({host}). Ele permite entrar na conta.",
+  "mail.address.removed": "O endereço {email} acabou de ser removido da sua conta pelo {app} ({host}). Ele não permite mais entrar na conta.",
+  "mail.address.primary": "O endereço {email} agora é o endereço principal da sua conta. A mudança foi feita pelo {app} ({host}).",
+  "mail.address.outro": "Se não foi você: entre agora mesmo com um endereço que ainda seja seu e abra “Minha conta”. Remova os endereços e as chaves de acesso desconhecidos e desconecte todos os seus dispositivos. Entre de novo e troque sua senha se tiver uma."
 }
