@@ -58,14 +58,15 @@ const ICONS: Record<AppId, string> = {
   pissenlit: svg('<path d="M12 21v-9M12 12 5 7M12 12 8.5 4.5M12 12V3.5M12 12l3.5-7.5M12 12l7-5M11 21h2"/>'),
 };
 
-/** Popote's name and address follow the language: Popote (popote.descaps.ca) in French, Pie (pie.descaps.ca) elsewhere. */
+/** Popote's name and address follow the language: Popote (popote.descaps.ca) in French, Pie (pie.descaps.ca) elsewhere.
+ *  Pluriel was called Ensemble, and keeps that id: the accounts' images are saved under it. */
 const NAMES: Record<AppId, (lang: Lang) => { name: string; host: string }> = {
   potluck: () => ({ name: 'Potluck', host: 'potluck.descaps.ca' }),
   pigeon: () => ({ name: 'Pigeon', host: 'pigeon.descaps.ca' }),
   popote: lang => (lang === 'fr' ? { name: 'Popote', host: 'popote.descaps.ca' } : { name: 'Pie', host: 'pie.descaps.ca' }),
   panier: () => ({ name: 'Panier', host: 'panier.descaps.ca' }),
   pep: () => ({ name: 'Pep', host: 'pep.descaps.ca' }),
-  ensemble: () => ({ name: 'Ensemble', host: 'ensemble.descaps.ca' }),
+  ensemble: () => ({ name: 'Pluriel', host: 'pluriel.descaps.ca' }),
   popcorn: () => ({ name: 'Popcorn', host: 'popcorn.descaps.ca' }),
   pissenlit: () => ({ name: 'Pissenlit', host: 'pissenlit.descaps.ca' }),
 };

@@ -15,8 +15,7 @@ export const PASSKEY_ORIGINS: readonly string[] = [
   'https://pie.descaps.ca', // Popote outside French
   'https://panier.descaps.ca',
   'https://pep.descaps.ca',
-  'https://ensemble.descaps.ca',
-  'https://pluriel.descaps.ca', // Ensemble's new name
+  'https://pluriel.descaps.ca',
   'https://popcorn.descaps.ca',
   'https://pissenlit.descaps.ca',
   'https://pochette.descaps.ca',

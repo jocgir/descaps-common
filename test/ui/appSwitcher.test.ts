@@ -26,7 +26,7 @@ test('the logo is a menu button; the menu has the app’s home, then the other a
     ['as-item', 'https://popote.descaps.ca/', 'Popote'],
     ['as-item', 'https://panier.descaps.ca/', 'Panier'],
     ['as-item', 'https://pep.descaps.ca/', 'Pep'],
-    ['as-item', 'https://ensemble.descaps.ca/', 'Ensemble'],
+    ['as-item', 'https://pluriel.descaps.ca/', 'Pluriel'],
     ['as-item', 'https://popcorn.descaps.ca/', 'Popcorn'],
     ['as-item', 'https://pissenlit.descaps.ca/', 'Pissenlit'],
   ]);
@@ -37,7 +37,7 @@ test('the logo is a menu button; the menu has the app’s home, then the other a
 
 test('the names and words follow the language; the home defaults to /', () => {
   const html = appSwitcher('ensemble', { lang: 'en', logo: 'E' });
-  assert.match(html, /href="\/"[^>]*>.*?<b>Ensemble<\/b><small>Home<\/small>/);
+  assert.match(html, /href="\/"[^>]*>.*?<b>Pluriel<\/b><small>Home<\/small>/);
   assert.match(html, /href="https:\/\/pie.descaps.ca\/"/);
   assert.match(html, />Other apps</);
 });
@@ -48,5 +48,5 @@ test('an app outside the list gives its name and icon; its menu lists every app 
   assert.match(html, /aria-label="Pigment · Changer d’app"/);
   assert.match(html, new RegExp(`href="#" aria-current="page">${icon}<span class="as-text"><b>Pigment</b><small>Accueil</small>`));
   const names = [...html.matchAll(/class="as-item" href="[^"]+">.*?<b>([^<]+)<\/b>/g)].map(m => m[1]);
-  assert.deepEqual(names, ['Potluck', 'Pigeon', 'Popote', 'Panier', 'Pep', 'Ensemble', 'Popcorn', 'Pissenlit']);
+  assert.deepEqual(names, ['Potluck', 'Pigeon', 'Popote', 'Panier', 'Pep', 'Pluriel', 'Popcorn', 'Pissenlit']);
 });
