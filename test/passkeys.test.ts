@@ -26,6 +26,7 @@ import {
   type PasskeyRequest,
   type SignedIn,
 } from '../accounts/index.ts';
+import { LIMITS } from '../accounts/codes.ts';
 import { APP_IDS, descapsApp } from '../apps/index.ts';
 import { LANGS } from '../i18n/index.ts';
 import { Refusal } from '../groups/index.ts';
@@ -361,7 +362,12 @@ test('limits: 10 passkeys, wrong answers and challenges per IP address, addition
   await b.signIn('jo@x.test');
   const pending = await b.call<PasskeyCreation>('/api/account/passkeys/options');
   await b.add(a);
-  for (let i = 1; i < MAX_PASSKEYS; i++) await b.add(new Authenticator(POTLUCK));
+  const nextDay = () => sql(db, "DELETE FROM throttle WHERE key LIKE 'pkday:%' OR key='day:pkmail'");
+  for (let i = 1; i < MAX_PASSKEYS; i++) {
+    nextDay();
+    await b.add(new Authenticator(POTLUCK));
+  }
+  nextDay();
   await assert.rejects(b.call('/api/account/passkeys/options'), /account\.tooManyPasskeys/);
   await assert.rejects(
     b.call('/api/account/passkeys/add', { response: await new Authenticator(POTLUCK).create(pending) }),
@@ -380,6 +386,88 @@ test('limits: 10 passkeys, wrong answers and challenges per IP address, addition
   await browser(cfg, POTLUCK, '10.0.0.8').use(a); // others are not held back
   sql(db, `UPDATE throttle SET n=${PASSKEY_LIMITS.startPerIp} WHERE key='pkstart:10.0.0.9'`);
   await assert.rejects(guest.call('/api/auth/passkey-start'), /account\.tooManyPasskeyTries/);
+});
+
+test('added passkeys never use up the codes’ emails, and none is added that nobody can be told of', async () => {
+  const { db, b } = setup();
+  await b.signIn('jo@x.test');
+  const id = (await b.account())!.id;
+  const names = () => rows(db, 'SELECT id FROM account_passkeys').length;
+  const addThenRemove = async () => {
+    const v = await b.add(new Authenticator(POTLUCK));
+    await b.call('/api/account/passkeys/remove', { id: v.passkeys[0].id });
+  };
+  for (let i = 0; i < PASSKEY_LIMITS.addedPerDay; i++) await addThenRemove();
+  await assert.rejects(addThenRemove(), /account\.tooManyPasskeyTries/);
+  sql(db, "DELETE FROM throttle WHERE key LIKE 'pkday:%'");
+  // Two addresses and room for one email only: refused before the device is asked, and again if asked for earlier.
+  sql(db, `INSERT INTO account_emails (email,account_id,confirmed) VALUES ('jo2@x.test','${id}','2999-01-01')`);
+  const early = await b.call<PasskeyCreation>('/api/account/passkeys/options');
+  const told = b.notices.length;
+  for (const [key, n] of [
+    ['day:pkmail', PASSKEY_LIMITS.noticesPerDay - 1],
+    ['day:app', LIMITS.perDay - 1],
+  ] as const) {
+    sql(db, `INSERT OR REPLACE INTO throttle (key,n,start) VALUES ('${key}',${n},${Date.now()})`);
+    await assert.rejects(b.call('/api/account/passkeys/options'), /account\.tooManyMailsToday/);
+    if (key === 'day:pkmail')
+      await assert.rejects(
+        b.call('/api/account/passkeys/add', { response: await new Authenticator(POTLUCK).create(early) }),
+        /account\.tooManyMailsToday/,
+      );
+    sql(db, `DELETE FROM throttle WHERE key='${key}'`);
+  }
+  assert.deepEqual([names(), b.notices.length], [0, told]);
+});
+
+test('a request from another site’s page is refused, by both handlers; the app’s own pages and other programs pass', async () => {
+  const { cfg, b, a } = setup();
+  await b.signIn('jo@x.test');
+  await b.add(a);
+  const o = await b.call<PasskeyRequest>('/api/auth/passkey-start');
+  const body = JSON.stringify({ response: await a.get(o) });
+  const send = (headers: Record<string, string>, c = cfg) =>
+    signInApi(c, new Request(POTLUCK + '/api/auth/passkey', { method: 'POST', headers, body }), {
+      path: '/passkey',
+      sendCode: async () => ({}),
+    });
+  const refused = (e: unknown) => e instanceof Refusal && e.status === 403;
+  // A form another site sends: the attacker's own passkey, the victim's browser.
+  await assert.rejects(send({ 'content-type': 'text/plain', origin: 'https://evil.test' }), refused);
+  await assert.rejects(send({ origin: 'https://evil.test', 'sec-fetch-site': 'cross-site' }), refused);
+  await assert.rejects(send({ origin: 'https://pigeon.descaps.ca', 'sec-fetch-site': 'same-site' }), refused);
+  await assert.rejects(send({ origin: 'null' }), refused);
+  const account = (headers: Record<string, string>) =>
+    accountApi(cfg, new Request(POTLUCK + '/api/account/passkeys/offered', { method: 'POST', headers: { cookie: b.cookie, ...headers } }), {
+      app: 'potluck',
+      path: '/passkeys/offered',
+      imageBase: '/',
+      sendCode: async () => ({}),
+    });
+  await assert.rejects(account({ origin: 'https://pigeon.descaps.ca' }), refused);
+  assert.equal((await account({ origin: POTLUCK, 'sec-fetch-site': 'same-origin' }))!.status, 200);
+  // The challenge was not used up by the refused ones.
+  assert.equal((await send({ origin: POTLUCK, 'sec-fetch-site': 'same-origin' }))!.status, 200);
+});
+
+test('ids and names that are not texts are refused, not crashed on', async () => {
+  const { b, a } = setup();
+  await b.signIn('jo@x.test');
+  await b.add(a);
+  const odd = { toString: 1, valueOf: 1 };
+  await assert.rejects(b.call('/api/account/passkeys/rename', { id: odd, name: 'x' }), /account\.passkeyNotFound/);
+  await assert.rejects(b.call('/api/account/passkeys/rename', { id: a.passkeys[0].id, name: odd }), /account\.passkeyNameRequired/);
+  await assert.rejects(b.call('/api/account/passkeys/remove', { id: odd }), /account\.passkeyNotFound/);
+  const o = await b.call<PasskeyRequest>('/api/auth/passkey-start');
+  await assert.rejects(b.call('/api/auth/passkey', { response: { ...(await a.get(o)), id: odd } }), /account\.passkeyRefused/);
+});
+
+test('signing in by code still works when the passkeys’ tables are missing: nothing is offered', async () => {
+  const { db, b } = setup();
+  await b.signIn('jo@x.test');
+  sql(db, 'DROP TABLE account_passkeys');
+  await wait(db);
+  assert.deepEqual(await b.signIn('jo@x.test'), { ok: true, created: false });
 });
 
 test('where passkeys work: the exact addresses of the apps, and localhost on a local run only, with its own rp.id', async () => {

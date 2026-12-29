@@ -83,5 +83,5 @@
   "account.passkeyNotFound": "Dieser Passkey gehört nicht zu deinem Konto",
   "mail.passkey.subject": "Deinem Konto wurde ein Passkey hinzugefügt",
   "mail.passkey.intro": "Deinem Konto wurde gerade über {app} ({host}) ein Passkey (Gesicht, Fingerabdruck, Sicherheitsschlüssel…) hinzugefügt. Damit kann man sich in allen Apps von descaps.ca anmelden.",
-  "mail.passkey.outro": "Falls du das nicht warst: Öffne „Mein Konto“, entferne diesen Passkey, ändere dein Passwort, falls du eines hast, und melde dich dann auf allen Geräten ab."
+  "mail.passkey.outro": "Falls du das nicht warst: Öffne „Mein Konto“, entferne diesen Passkey und melde dich auf allen Geräten ab. Melde dich wieder an, ändere dein Passwort, falls du eines hast, und prüfe, dass keine unbekannte Adresse und kein unbekannter Passkey übrig ist."
 }

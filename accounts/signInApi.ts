@@ -11,11 +11,12 @@
 //   /passkey-start {}                              → what the browser needs to ask for a passkey (PasskeyRequest)
 //   /passkey       { response }                    → { ok, created: false, email } and the session cookie
 //   /signout                                       → signOut(): this browser, every app of the domain
-// Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
+// A request from another site's page is refused (origin.ts). Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
 import type { AccountsConfig } from './config.ts';
 import type { CodePurpose } from './codes.ts';
 import { startSignIn, finishSignIn, passwordSignIn, startReset, finishReset } from './accounts.ts';
 import { offerPasskey, startPasskeySignIn, finishPasskeySignIn } from './passkeys.ts';
+import { needOwnPage } from './origin.ts';
 import { openSession, sessionCookies, signOut } from './session.ts';
 
 import type { SignInStart, SignedIn, CodeSent } from './pageTypes.ts';
@@ -46,11 +47,18 @@ const json = (x: unknown, cookies: string[] = []): Response => {
   return res;
 };
 
+/** The code is used up by then: a failure to look does not keep the person out. */
+const noOffer = (e: Error): boolean => {
+  console.log('No passkey offered:', e.message);
+  return false;
+};
+
 const ROUTES = ['/start', '/code', '/password', '/reset', '/reset/finish', '/passkey-start', '/passkey', '/signout'];
 /** Handles a sign-in request, or returns null when the path and method are none of its routes. */
 export async function signInApi(cfg: AccountsConfig, req: Request, o: SignInApiOptions): Promise<Response | null> {
   const path = o.path.replace(/\/+$/, '');
   if (req.method.toUpperCase() !== 'POST' || !ROUTES.includes(path)) return null;
+  needOwnPage(req, cfg.dev);
   if (path === '/signout') return signOut(cfg.db, req, o.domain);
   let b = o.body;
   if (!b) {
@@ -77,7 +85,7 @@ export async function signInApi(cfg: AccountsConfig, req: Request, o: SignInApiO
     }
     case '/code': {
       const r = await finishSignIn(cfg, { email: b.email, code: b.code, password: b.password || undefined });
-      const offer = !r.created && (await offerPasskey(cfg, req, r.accountId));
+      const offer = !r.created && (await offerPasskey(cfg, req, r.accountId).catch(noOffer));
       return json(
         { ok: true, created: r.created, ...(offer ? { offerPasskey: true } : {}) } satisfies SignedIn,
         await session(r.accountId),

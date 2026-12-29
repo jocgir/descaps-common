@@ -31,6 +31,7 @@ import type { AccountsConfig } from './config.ts';
 import type { CodePurpose } from './codes.ts';
 import { sessionAccount, signOutEverywhere, type SessionAccount } from './session.ts';
 import { accountEmails, startAddEmail, finishAddEmail, makePrimary, removeEmail, setPassword } from './accounts.ts';
+import { needOwnPage } from './origin.ts';
 import { needsEmail } from './membership.ts';
 import { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
 import { MAX_IMAGES, accountImages, addImage, chooseAppImage, removeImage, serveImage, setDefaultImage } from './images.ts';
@@ -39,6 +40,7 @@ import {
   MAX_PASSKEYS,
   accountPasskeys,
   finishAddPasskey,
+  passkeyAudience,
   passkeyMail,
   passkeyOffered,
   passkeySite,
@@ -104,16 +106,10 @@ export async function accountPageView(
   };
 }
 
-/** Tells every confirmed address of the account that a passkey was added, oldest first: whoever got in by a session or a
- *  mailbox cannot keep it from the others. The passkey is already there, so an email that fails is only logged. */
+/** Tells the account's confirmed addresses, as they are now, that a passkey was added. The daily limits were checked before
+ *  it was (finishAddPasskey); the passkey is already there, so an email that still fails is only logged. */
 async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: string, o: AccountApiOptions): Promise<void> {
-  const rows = await cfg.db
-    .prepare(
-      'SELECT e.email, a.lang FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE a.id=? ORDER BY e.confirmed, e.email LIMIT 5',
-    )
-    .bind(accountId)
-    .all<{ email: string; lang: string | null }>();
-  for (const { email, lang: chosen } of rows.results) {
+  for (const { email, lang: chosen } of await passkeyAudience(cfg.db, accountId)) {
     const lang = isLang(chosen) ? chosen : pickLang(req),
       app = descapsApp(o.app, lang).name,
       mail = passkeyMail({ app, host: new URL(req.url).host }, lang);
@@ -160,6 +156,7 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
     '/signout-everywhere',
   ];
   if (!routes.includes(path) || (path === '' ? method !== 'GET' : method !== 'POST' && method !== 'PUT')) return null;
+  if (path !== '') needOwnPage(req, cfg.dev);
   if (path === '/signout-everywhere') return signOutEverywhere(cfg.db, req, o.domain);
 
   const a = o.account ?? (await sessionAccount(cfg.db, req));

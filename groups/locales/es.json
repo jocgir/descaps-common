@@ -83,5 +83,5 @@
   "account.passkeyNotFound": "Esta llave de acceso no está en tu cuenta",
   "mail.passkey.subject": "Se añadió una llave de acceso a tu cuenta",
   "mail.passkey.intro": "Se acaba de añadir una llave de acceso (rostro, huella, llave de seguridad…) a tu cuenta desde {app} ({host}). Permite iniciar sesión en todas las aplicaciones de descaps.ca.",
-  "mail.passkey.outro": "Si no fuiste tú: abre «Mi cuenta», quita esta llave de acceso, cambia tu contraseña si tienes una y cierra la sesión en todos tus dispositivos."
+  "mail.passkey.outro": "Si no fuiste tú: abre «Mi cuenta», quita esta llave de acceso y cierra la sesión en todos tus dispositivos. Vuelve a iniciar sesión, cambia tu contraseña si tienes una y comprueba que no quede ninguna dirección ni llave de acceso desconocida."
 }

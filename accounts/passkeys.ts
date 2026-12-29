@@ -12,7 +12,7 @@ import { refuse, now, clip } from '../groups/utils.ts';
 import { message } from '../groups/messages.ts';
 import type { Lang } from '../i18n/index.ts';
 import { sha256, randomToken } from './crypto.ts';
-import { throttle, uncount } from './codes.ts';
+import { LIMITS, throttle, uncount, underLimit } from './codes.ts';
 import { needConfirmedEmail } from './accounts.ts';
 import { mailText, type Mail } from './mail.ts';
 import { passkeySite, type PasskeySite } from './passkeySite.ts';
@@ -28,8 +28,18 @@ export const PASSKEY_NAME_MAX = 60;
 /** How long a challenge lives. */
 export const PASSKEY_MINUTES = 10;
 /** Per IP address: challenges to sign in (each visit to a sign-in page takes one) and wrong answers, in 15 minutes. Per
- *  account: challenges to add a passkey, in an hour. */
-export const PASSKEY_LIMITS = { startPerIp: 100, wrongPerIp: 30, windowMs: 15 * 60000, addPerAccount: 20, addWindowMs: 3600000 };
+ *  account: challenges to add a passkey, in an hour, and passkeys added, in a day. For everyone: emails about added
+ *  passkeys, in a day, a third of the day's emails (LIMITS.perDay), so that they never use up the codes'. */
+export const PASSKEY_LIMITS = {
+  startPerIp: 100,
+  wrongPerIp: 30,
+  windowMs: 15 * 60000,
+  addPerAccount: 20,
+  addWindowMs: 3600000,
+  addedPerDay: 5,
+  noticesPerDay: 30,
+};
+const DAY = 86400000;
 /** ES256 (every device) and RS256 (Windows Hello). */
 const ALGORITHMS = [-7, -257];
 
@@ -48,6 +58,9 @@ const b64url = (u: Uint8Array): string =>
     .replace(/=+$/, '');
 const unb64url = (s: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+/** What a request sent, if it is a text. */
+const text = (x: unknown): string => (typeof x === 'string' ? x : '');
 
 async function newChallenge(db: D1Database, purpose: ChallengePurpose, accountId: string | null): Promise<string> {
   const challenge = randomToken(32),
@@ -118,7 +131,7 @@ export async function finishPasskeySignIn(
     .prepare(
       'SELECT p.id, p.public_key, p.counter, a.id account_id, a.email FROM account_passkeys p JOIN accounts a ON a.id=p.account_id WHERE p.id=?',
     )
-    .bind(String(response.id))
+    .bind(text(response.id))
     .first<{ id: string; public_key: string; counter: number; account_id: string; email: string | null }>();
   // The authenticator also names the account, as it was told when the passkey was made.
   if (!key || response.response.userHandle !== b64url(userHandle(key.account_id))) return refuse(400, 'account.passkeyRefused');
@@ -152,6 +165,30 @@ export async function finishPasskeySignIn(
 
 // ---------- « My account » ----------
 
+/** Who is told of an added passkey: the account's confirmed addresses, oldest first, 5 at most. */
+export async function passkeyAudience(db: D1Database, accountId: string): Promise<{ email: string; lang: string | null }[]> {
+  return (
+    await db
+      .prepare(
+        'SELECT e.email, a.lang FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE a.id=? ORDER BY e.confirmed, e.email LIMIT 5',
+      )
+      .bind(accountId)
+      .all<{ email: string; lang: string | null }>()
+  ).results;
+}
+/** Refuses an addition nobody could be told of today: a passkey is never added in silence because the emails ran out.
+ *  `count`: the addition is happening, so it counts. */
+async function canBeTold(db: D1Database, accountId: string, count: boolean): Promise<void> {
+  const mails = (await passkeyAudience(db, accountId)).length,
+    { addedPerDay, noticesPerDay } = PASSKEY_LIMITS;
+  await underLimit(db, 'day:app', LIMITS.perDay - mails + 1, DAY, 'account.tooManyMailsToday');
+  await underLimit(db, 'day:pkmail', noticesPerDay - mails + 1, DAY, 'account.tooManyMailsToday');
+  await underLimit(db, 'pkday:' + accountId, addedPerDay, DAY, 'account.tooManyPasskeyTries');
+  if (!count) return;
+  await throttle(db, 'pkday:' + accountId, addedPerDay, DAY, 'account.tooManyPasskeyTries');
+  for (let i = 0; i < mails; i++) await throttle(db, 'day:pkmail', noticesPerDay, DAY, 'account.tooManyMailsToday');
+}
+
 /** An account's passkeys, oldest first. */
 export async function accountPasskeys(db: D1Database, accountId: string): Promise<PasskeyView[]> {
   return (
@@ -175,6 +212,7 @@ export async function startAddPasskey(cfg: AccountsConfig, req: Request, account
       .all<{ id: string; transports: string | null }>()
   ).results;
   if (have.length >= MAX_PASSKEYS) refuse(400, 'account.tooManyPasskeys', { max: MAX_PASSKEYS });
+  await canBeTold(db, accountId, false); // before the device makes a passkey that would be refused
   await throttle(db, 'pkadd:' + accountId, PASSKEY_LIMITS.addPerAccount, PASSKEY_LIMITS.addWindowMs, 'account.tooManyPasskeyTries');
   return {
     challenge: await newChallenge(db, 'add', accountId),
@@ -195,7 +233,7 @@ export async function startAddPasskey(cfg: AccountsConfig, req: Request, account
 export const PASSKEY_RP_NAME = 'descaps.ca';
 
 /** A passkey's name, on one line. */
-const cleanName = (raw: unknown): string | null => clip(String(raw ?? '').replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' '), PASSKEY_NAME_MAX);
+const cleanName = (raw: unknown): string | null => clip(text(raw).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' '), PASSKEY_NAME_MAX);
 
 /** The new passkey: checked, then kept for the account. */
 export async function finishAddPasskey(
@@ -233,6 +271,7 @@ export async function finishAddPasskey(
     console.log('Passkey not added:', (e as Error).message);
     return refuse(400, 'account.passkeyNotAdded');
   }
+  await canBeTold(db, accountId, true);
   const transports = Array.isArray(response.response.transports)
     ? response.response.transports.filter(t => /^[a-z-]{1,20}$/.test(String(t))).slice(0, 8)
     : [];
@@ -258,12 +297,12 @@ export async function finishAddPasskey(
 }
 export async function renamePasskey(db: D1Database, accountId: string, id: unknown, name: unknown): Promise<void> {
   const n = cleanName(name) ?? refuse(400, 'account.passkeyNameRequired');
-  const r = await db.prepare('UPDATE account_passkeys SET name=? WHERE id=? AND account_id=?').bind(n, String(id), accountId).run();
+  const r = await db.prepare('UPDATE account_passkeys SET name=? WHERE id=? AND account_id=?').bind(n, text(id), accountId).run();
   if (!r.meta.changes) refuse(404, 'account.passkeyNotFound');
 }
 /** Removes a passkey: it signs in no more. The sessions it opened stay (« Sign out of all my devices » ends them). */
 export async function removePasskey(db: D1Database, accountId: string, id: unknown): Promise<void> {
-  const r = await db.prepare('DELETE FROM account_passkeys WHERE id=? AND account_id=?').bind(String(id), accountId).run();
+  const r = await db.prepare('DELETE FROM account_passkeys WHERE id=? AND account_id=?').bind(text(id), accountId).run();
   if (!r.meta.changes) refuse(404, 'account.passkeyNotFound');
 }
 

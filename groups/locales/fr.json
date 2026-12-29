@@ -83,5 +83,5 @@
   "account.passkeyNotFound": "Cette clé d'accès n'est pas sur votre compte",
   "mail.passkey.subject": "Une clé d'accès a été ajoutée à votre compte",
   "mail.passkey.intro": "Une clé d'accès (visage, empreinte, clé de sécurité…) vient d'être ajoutée à votre compte depuis {app} ({host}). Elle permet de se connecter à toutes les applications de descaps.ca.",
-  "mail.passkey.outro": "Si ce n'est pas vous : ouvrez « Mon compte », retirez cette clé d'accès, changez votre mot de passe si vous en avez un, puis déconnectez-vous de tous vos appareils."
+  "mail.passkey.outro": "Si ce n'est pas vous : ouvrez « Mon compte », retirez cette clé d'accès, puis déconnectez-vous de tous vos appareils. Reconnectez-vous, changez votre mot de passe si vous en avez un, et vérifiez qu'il ne reste aucune adresse ni clé d'accès inconnue."
 }

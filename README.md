@@ -71,7 +71,7 @@ One account for every app of descaps.ca, served by each app itself (its own page
 - **Passkeys**: an account may also sign in with a face, a fingerprint, a device's code or a security key, without giving an address (see [Passkeys](#passkeys)). Codes and passwords stay the way back in.
 - **Sessions**: the `pl_session` cookie (HttpOnly, Secure, SameSite=Lax, for the whole domain on descaps.ca), 180 days after the last visit, extended once a day. The database keeps its SHA-256 only. `sessionAccount`, `openSession`, `closeSession`, `sessionCookies`.
 - **Signing out**: `signOut(db, req, domain)` is the handler every app serves (POST). It deletes this browser's session rows and removes the cookie for the whole domain and for the host, so the person is signed out of every app and can sign in with another account. « Sign out of all my devices » (`signOutEverywhere(db, req, domain)`, on « My account ») deletes every session of the account, on every device, this one included; its passkeys stay.
-- **Limits**: 30 seconds between two codes for an address, 6 codes an hour per address, 15 per IP address, 5 tries per code, 10 minutes per code; 10 wrong passwords per address and 30 per IP address in 15 minutes, and 10 wrong current passwords per account when changing it; 30 wrong passkeys and 100 passkey requests per IP address in 15 minutes, 20 requests to add one an hour per account. Each try is counted before it is checked, in one statement, so the limits hold for requests sent at the same time. Codes are stored as an HMAC under `ACCOUNTS_SECRET`; passwords as below.
+- **Limits**: 30 seconds between two codes for an address, 6 codes an hour per address, 15 per IP address, 5 tries per code, 10 minutes per code; 10 wrong passwords per address and 30 per IP address in 15 minutes, and 10 wrong current passwords per account when changing it; 30 wrong passkeys and 100 passkey requests per IP address in 15 minutes, 20 requests to add one an hour and 5 added a day per account, and 30 emails a day about them for everyone. Each try is counted before it is checked, in one statement, so the limits hold for requests sent at the same time. Codes are stored as an HMAC under `ACCOUNTS_SECRET`; passwords as below.
 
 Each function takes `accountsConfig(db, ACCOUNTS_SECRET, dev)` and throws a `Refusal` whose text the app shows in the person's language.
 
@@ -87,12 +87,12 @@ Each function takes `accountsConfig(db, ACCOUNTS_SECRET, dev)` and throws a `Ref
 
 One passkey signs in to every app of descaps.ca: its owner (rp.id) is `descaps.ca`, not an app. `accounts/passkeys.ts` holds the rules, `accounts/passkeySite.ts` where they work, `ui/passkey.ts` the browser's side.
 
-- **Added from « My account »** (10 at most): named, listed with when it was added and last used, renamed, removed. The account needs a confirmed address, so losing every passkey never locks anyone out. An email tells every confirmed address (5 at most, oldest first) that one was added; it does not repeat the name given to it. If that email fails, the passkey stays and the failure is logged.
+- **Added from « My account »** (10 at most): named, listed with when it was added and last used, renamed, removed. The account needs a confirmed address, so losing every passkey never locks anyone out. An email tells every confirmed address (5 at most, oldest first) that one was added; it does not repeat the name given to it. If the day's emails have run out, the passkey is refused rather than added in silence; if sending fails for another reason, it stays and the failure is logged.
 - **Signing in**: a « Use a passkey » button, and the browser's suggestions in the address field where it can (conditional UI). No address is asked for, and every refusal says the same thing, so nothing tells whether an account exists. A browser without passkeys sees neither.
 - **Offered once** per account, after a sign-in by code, on a device that can check a face, a finger or its code (`accounts.passkey_asked`). Not to a new account, nor to one that has a passkey.
 - **Where**: `PASSKEY_ORIGINS`, an exact list, with no wildcard and no pages.dev; the answer must also come from the very address it is posted to. **A new app, or a new address, must be added to the list.** A local run (`dev`) works on `http://localhost`, any port, with rp.id `localhost`: `127.0.0.1` does not work.
 - **Checks**: the person verified, not only present; a random challenge, kept hashed, for one purpose (signing in, or adding for one account), used up by the first answer, right or wrong, and gone after 10 minutes; the user handle; the signature counter, which must grow (a synced passkey always says 0). Attestation is neither asked for nor read. The checks are [@simplewebauthn/server](https://simplewebauthn.dev)'s, loaded when a passkey is used.
-- **« Sign out of all my devices »** ends the sessions passkeys opened and keeps the passkeys, as it keeps the password; the page says so. Removing a passkey keeps the sessions it opened. A changed or reset password leaves passkeys alone. Deleting an account's row deletes its passkeys (`ON DELETE CASCADE`).
+- **« Sign out of all my devices »** ends the sessions passkeys opened and keeps the passkeys, as it keeps the password; the page says so. Removing a passkey keeps the sessions it opened. A changed or reset password leaves passkeys alone: after someone else got in, remove the unknown ones too, as the email says. Deleting an account's row deletes its passkeys (`ON DELETE CASCADE`).
 - **An app's own passkeys** (Pissenlit's garden) have the app's address as rp.id: browsers never offer one for the other. The user handle here starts with `signin:`, which keeps them apart on localhost too.
 
 ### My account: one page in every app
@@ -235,12 +235,13 @@ Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `t
 
 ### Upgrading to 2.11.0
 
-1. **Before deploying any app on 2.11.0**, run `migrations/0004-passkeys.sql` once on Potluck's database (it only adds). Without it, « My account » and signing in by code fail in an app on 2.11.0.
+1. **Before deploying any app on 2.11.0**, run `migrations/0004-passkeys.sql` once on Potluck's database (it only adds). Without it, « My account » fails in an app on 2.11.0, and nobody can use a passkey.
 2. Bump each app, in any order. « My account » and the sign-in form then have passkeys with nothing else to do, if the app's router lets `/passkey-start` and `/passkey` through under its sign-in route, and `/passkeys/…` under its account route.
 3. To offer a passkey after a sign-in by code, pass `account: '/api/account'` to `mountSignIn`.
-4. Optionally, pass `sendNotice` to `accountApi` for the email to have the app's frame.
+4. The two handlers now refuse (403) a request that a browser sends from another address than the app's own, which stops another site from signing someone in to somebody else's account. An app whose pages call its own address has nothing to do.
+5. Optionally, pass `sendNotice` to `accountApi` for the email to have the app's frame.
 
-The app's address must be in `PASSKEY_ORIGINS`; elsewhere (pages.dev), passkeys are hidden. An app that builds an `AccountPageView` in its tests adds `passkeys`, `passkeysHere` and `maxPasskeys`.
+No Content-Security-Policy change is needed; a `Permissions-Policy` must not turn off `publickey-credentials-get` or `publickey-credentials-create`. The app's address must be in `PASSKEY_ORIGINS`; elsewhere (pages.dev), passkeys are hidden. An app that builds an `AccountPageView` in its tests adds `passkeys`, `passkeysHere` and `maxPasskeys`.
 
 Ensemble is now called Pluriel (pluriel.descaps.ca) in the app menu; its id is still `ensemble`.
 
