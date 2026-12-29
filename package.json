@@ -88,6 +88,7 @@
     "@biomejs/biome": "2.6.11",
     "@cloudflare/workers-types": "^5.20261214.1",
     "@types/node": "^26.6.12",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.0.2"
   },
   "dependencies": {

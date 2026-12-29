@@ -25,6 +25,7 @@
   "password.current": "Modpas aktyèl",
   "password.new": "Nouvo modpas",
   "password.hint": "Omwen {min} karaktè, nenpòt ki karaktè. Kèk mo ki pa gen rapò youn ak lòt fè yon modpas ki fasil pou sonje e ki difisil pou devine.",
+  "password.choose": "Chwazi yon modpas",
   "password.set": "Itilize modpas sa a",
   "password.change": "Chanje modpas la",
   "password.saved": "Modpas la anrejistre. Lòt aparèy ou yo dekonekte.",

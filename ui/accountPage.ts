@@ -1,8 +1,9 @@
 // « My account », the same page in every app of descaps.ca, drawn in the app's own look: the app gives the element,
 // the route its server mounted accountApi() on, the page's language and its CSS classes (buttons, cards, fields…).
 // It covers the account's addresses (add and confirm by a code, make primary, remove), its password (set or change,
-// with the strength hint), its language (the app's language menu), its images (up to 6, made 256-pixel WebP in the
-// browser; one default; « the image used here » for this app) and « Sign out of all my devices ».
+// with the strength hint; the form is in the page only once asked for), its language (the app's language menu), its
+// images (up to 6, made 256-pixel WebP in the browser; one default; « the image used here » for this app) and « Sign
+// out of all my devices ».
 //
 // The texts are descaps-common's (ui/locales/), so every app says the same thing; the server's refusals come in the
 // person's language from the app's API, and show where the action was.
@@ -105,7 +106,9 @@ export async function mountAccountPage(
   let view: AccountPageView | null = null;
   /** This app's name, in the page's language. */
   const appName = (): string => descapsApps(langOf(o.lang)).find(a => a.id === view?.app)?.name ?? '';
-  let unbind: (() => void)[] = [];
+  /** The password form while it is open, the same element through the page's redraws (what is typed in it stays). */
+  let passwordForm: HTMLFormElement | null = null;
+  let unbindHint: (() => void) | null = null;
 
   const status = (text: string, error = false): void => {
     if (o.notify) {
@@ -153,11 +156,16 @@ export async function mountAccountPage(
         <p ${cls('ap-error', c.error)} role="alert"></p></form></section>`;
   };
 
+  // Password managers offer to fill any password field they find, even a hidden one: the form is only put in the page
+  // once its button is pressed (openPassword), and taken out of it when it closes.
   const passwordSection = (
     v: AccountPageView,
   ): string => `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-pw"><h2 id="ap-h-pw" ${cls('', c.heading)}>${T('password.title')}</h2>
     <p ${cls('', c.hint)}>${T(v.password ? 'password.on' : 'password.off')}</p>
-    <form data-ap="password" novalidate>
+    <div class="ap-password">${passwordButton(v)}</div></section>`;
+  const passwordButton = (v: AccountPageView): string =>
+    `<button type="button" ${cls('', c.secondary)} data-ap="open-password">${T(v.password ? 'password.change' : 'password.choose')}</button>`;
+  const passwordFields = (v: AccountPageView): string => `<form data-ap="password" novalidate>
       <input type="email" autocomplete="username" value="${esc(v.emails[0]?.email ?? '')}" hidden>
       ${
         v.password
@@ -168,8 +176,37 @@ export async function mountAccountPage(
       <div class="ap-field"><label for="ap-new-pw" ${cls('', c.label)}>${T('password.new')}</label>
         <input id="ap-new-pw" ${cls('', c.input)} type="password" autocomplete="new-password" minlength="${v.passwordMin}" maxlength="${v.passwordMax}" required>
         <p ${cls('', c.hint)}>${T('password.hint', { min: v.passwordMin })}</p></div>
-      <button type="submit" ${cls('', c.button)}>${T(v.password ? 'password.change' : 'password.set')}</button>
-      <p ${cls('ap-error', c.error)} role="alert"></p></form></section>`;
+      <div class="ap-inline"><button type="submit" ${cls('', c.button)}>${T(v.password ? 'password.change' : 'password.set')}</button>
+        <button type="button" ${cls('', c.secondary)} data-ap="cancel-password">${T('manage.cancel')}</button></div>
+      <p ${cls('ap-error', c.error)} role="alert"></p></form>`;
+
+  /** Puts the password form in the place of its button. Only this part of the page changes. */
+  function openPassword(v: AccountPageView): void {
+    forgetPassword();
+    const slot = el.querySelector('.ap-password')!;
+    slot.innerHTML = passwordFields(v);
+    passwordForm = slot.querySelector('form')!;
+    unbindHint = bindPasswordHint(passwordForm.querySelector<HTMLInputElement>('#ap-new-pw')!, {
+      lang: o.lang,
+      emails: () => view?.emails.map(e => e.email) ?? [],
+    });
+  }
+  /** The form is closed: the next drawing shows its button. */
+  function forgetPassword(): void {
+    unbindHint?.();
+    unbindHint = null;
+    passwordForm = null;
+  }
+  /** After a redraw, puts the open form back as it was; a new one if the account got or lost its password meanwhile. */
+  function keepPassword(v: AccountPageView): void {
+    if (!passwordForm) return;
+    if (!!passwordForm.querySelector('#ap-current') !== v.password) {
+      openPassword(v);
+      return;
+    }
+    passwordForm.querySelector<HTMLInputElement>('[autocomplete="username"]')!.value = v.emails[0]?.email ?? '';
+    el.querySelector('.ap-password')!.replaceChildren(passwordForm);
+  }
 
   const langSection =
     (): string => `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-lang"><h2 id="ap-h-lang" ${cls('', c.heading)}>${T('lang.title')}</h2>
@@ -217,10 +254,11 @@ export async function mountAccountPage(
     <p ${cls('ap-error', c.error)} role="alert"></p></section>`;
 
   /** What had the focus, to give it back after a redraw: an element with an id, or a button by its action and target. */
-  function focusKey(): { id?: string; ap?: string; target?: string; section?: string } | null {
+  function focusKey(): { el: HTMLElement; id?: string; ap?: string; target?: string; section?: string } | null {
     const a = el.ownerDocument.activeElement as HTMLElement | null;
     if (!a || !el.contains(a)) return null;
     return {
+      el: a,
       id: a.id || undefined,
       ap: a.dataset.ap,
       target: a.dataset.id ?? a.dataset.email,
@@ -230,6 +268,7 @@ export async function mountAccountPage(
   function restoreFocus(k: ReturnType<typeof focusKey>): void {
     if (!k) return;
     const same =
+      (k.el.isConnected && k.el) ||
       (k.id && el.ownerDocument.getElementById(k.id)) ||
       (k.ap &&
         [...el.querySelectorAll<HTMLElement>(`[data-ap="${CSS.escape(k.ap)}"]`)].find(b => (b.dataset.id ?? b.dataset.email) === k.target));
@@ -247,12 +286,10 @@ export async function mountAccountPage(
 
   function draw(v: AccountPageView): void {
     const focused = focusKey();
-    for (const u of unbind) u();
     el.innerHTML = `<div class="ap">${o.title === false ? '' : `<h1 ${cls('', c.title)}>${T('title')}</h1>`}
       <p class="ap-status" role="status" aria-live="polite"></p>
       ${emailsSection(v)}${passwordSection(v)}${imagesSection(v)}${langSection()}${signOutSection()}</div>`;
-    const pw = el.querySelector<HTMLInputElement>('#ap-new-pw');
-    unbind = pw ? [bindPasswordHint(pw, { lang: o.lang, emails: () => view?.emails.map(e => e.email) ?? [] })] : [];
+    keepPassword(v);
     restoreFocus(focused);
   }
   const show = (v: AccountPageView, message?: string): void => {
@@ -284,6 +321,8 @@ export async function mountAccountPage(
   }
   const post = (p: string, body: unknown = {}): Promise<AccountPageView> => request<AccountPageView>('POST', url(p), body);
 
+  const focusPasswordButton = (): void => el.querySelector<HTMLElement>('[data-ap="open-password"]')?.focus();
+
   const onClick = (e: Event): void => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button[data-ap]');
     if (!b || !el.contains(b)) return;
@@ -307,6 +346,15 @@ export async function mountAccountPage(
           },
           errOf('emails'),
         );
+        break;
+      case 'open-password':
+        openPassword(view!);
+        passwordForm!.querySelector<HTMLInputElement>('input:not([hidden])')!.focus();
+        break;
+      case 'cancel-password':
+        forgetPassword();
+        el.querySelector('.ap-password')!.innerHTML = passwordButton(view!);
+        focusPasswordButton();
         break;
       case 'use-here':
         void act(
@@ -369,11 +417,20 @@ export async function mountAccountPage(
         });
         break;
       case 'password':
-        void act(f, async () => {
-          const had = view?.password;
-          const v = await post('/password', { current: had ? field('#ap-current') : undefined, password: field('#ap-new-pw') });
-          show(v, accountText(o.lang, 'password.saved'));
-        });
+        // Its own error line: the refusal of a form cancelled meanwhile must not show in another section.
+        void act(
+          f,
+          async () => {
+            const had = view?.password;
+            const v = await post('/password', { current: had ? field('#ap-current') : undefined, password: field('#ap-new-pw') });
+            const active = el.ownerDocument.activeElement;
+            const elsewhere = el.contains(active) && !f.contains(active);
+            forgetPassword();
+            show(v, accountText(o.lang, 'password.saved'));
+            if (!elsewhere) focusPasswordButton();
+          },
+          f.querySelector('.ap-error'),
+        );
         break;
     }
   };
@@ -407,7 +464,7 @@ export async function mountAccountPage(
   return {
     refresh,
     destroy: () => {
-      for (const u of unbind) u();
+      forgetPassword();
       el.removeEventListener('click', onClick);
       el.removeEventListener('submit', onSubmit);
       el.removeEventListener('change', onChangeFile);

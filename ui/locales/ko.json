@@ -25,6 +25,7 @@
   "password.current": "현재 비밀번호",
   "password.new": "새 비밀번호",
   "password.hint": "{min}자 이상이며 어떤 문자든 쓸 수 있습니다. 서로 관련 없는 단어 몇 개를 이으면 기억하기 쉽고 추측하기 어려운 비밀번호가 됩니다.",
+  "password.choose": "비밀번호 설정",
   "password.set": "이 비밀번호 사용",
   "password.change": "비밀번호 변경",
   "password.saved": "비밀번호를 저장했습니다. 다른 기기는 로그아웃되었습니다.",

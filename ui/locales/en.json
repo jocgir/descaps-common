@@ -25,6 +25,7 @@
   "password.current": "Current password",
   "password.new": "New password",
   "password.hint": "At least {min} characters, any you like. A few unrelated words make a password that is easy to remember and hard to guess.",
+  "password.choose": "Choose a password",
   "password.set": "Use this password",
   "password.change": "Change password",
   "password.saved": "Password saved. Your other devices are signed out.",

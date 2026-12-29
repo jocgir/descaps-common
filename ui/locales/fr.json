@@ -25,6 +25,7 @@
   "password.current": "Mot de passe actuel",
   "password.new": "Nouveau mot de passe",
   "password.hint": "Au moins {min} caractères, tous permis. Quelques mots sans lien entre eux font un mot de passe facile à retenir et difficile à deviner.",
+  "password.choose": "Choisir un mot de passe",
   "password.set": "Choisir ce mot de passe",
   "password.change": "Changer le mot de passe",
   "password.saved": "Mot de passe enregistré. Vos autres appareils sont déconnectés.",
