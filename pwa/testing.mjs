@@ -6,6 +6,11 @@
 //   await sw.install(); await sw.activate();
 //   const { handled, response } = await sw.fetch('/api/session');   // handled: false = the network, untouched
 //   sw.puts  // every URL ever put in a cache
+//
+// The install checks the scripts and the styles against the build: a test that installs a built sw.js answers with the
+// build's own files, `fetch: distFetch(dir)`.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import vm from 'node:vm';
 
 class FakeCache {
@@ -62,6 +67,15 @@ class FakeCacheStorage {
   }
 }
 
+const TYPES = { js: 'application/javascript', css: 'text/css', png: 'image/png', svg: 'image/svg+xml' };
+
+/** A network that answers like Cloudflare Pages with a built dist/ (a folder's path): an unknown path gets index.html. */
+export const distFetch = dir => req => {
+  const path = new URL(req.url).pathname;
+  const file = [path.slice(1), `${path.slice(1)}.html`].find(f => /\.\w+$/.test(f) && existsSync(join(dir, f))) ?? 'index.html';
+  return new Response(readFileSync(join(dir, file)), { headers: { 'Content-Type': TYPES[file.split('.').pop()] ?? 'text/html' } });
+};
+
 /**
  * Loads a worker. `fetch(request)` answers its network requests (default: 200 with the URL as body); every request it
  * makes is in `requests`. Returns install(), activate(), fetch(url | Request | init), message(data), and what it kept.
@@ -100,6 +114,7 @@ export function loadServiceWorker(source, { origin = 'https://app.descaps.test',
     JSON,
     Error,
     console,
+    crypto,
     fetch: async (input, init) => {
       const req = input instanceof Request ? input : new Request(new URL(input, origin), init);
       requests.push(req);

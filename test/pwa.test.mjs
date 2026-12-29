@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildPwa, manifest, textsFromCatalogs, serviceWorker, offlinePage, LANGS, ICONS } from '../pwa/build.mjs';
-import { loadServiceWorker } from '../pwa/testing.mjs';
+import { distFetch, loadServiceWorker } from '../pwa/testing.mjs';
 import { iconSvgs } from '../scripts/pwa-icons.mjs';
 
 const ORIGIN = 'https://pigeon.descaps.test';
@@ -272,6 +272,65 @@ test('a new version: its own cache, the old one removed once it takes over; font
   assert.deepEqual((await v1.caches.keys()).sort(), ['test-fonts', 'test-shell-v1', 'test-shell-v2']);
   await v2.activate();
   assert.deepEqual((await v1.caches.keys()).sort(), ['test-fonts', 'test-shell-v2']);
+});
+
+// While a deploy spreads, Cloudflare Pages may answer an address with the previous version's file: it ignores « ?v=… ».
+/** Two versions of an app, built, whose code, styles and page all change; `net(old)`: `old` says which requests get the old one. */
+function twoVersions() {
+  const dirs = [dist(), dist()];
+  const [was, now] = dirs.map((dir, i) => {
+    const page = join(dir, 'index.html');
+    writeFileSync(page, readFileSync(page, 'utf8').replace('v=abc', `v=css${i}`).replace('v=def', `v=js${i}`));
+    writeFileSync(join(dir, 'app.js'), `console.log(${i})`);
+    writeFileSync(join(dir, 'style.css'), `body{order:${i}}`);
+    buildPwa(dir, APP);
+    return { fetch: distFetch(dir), sw: readFileSync(join(dir, 'sw.js'), 'utf8') };
+  });
+  return {
+    was,
+    now,
+    net: old => req => (old(new URL(req.url).pathname) ? was : now).fetch(req),
+    done: () => dirs.forEach(d => rmSync(d, { recursive: true })),
+  };
+}
+
+test('a file of the previous version: the install fails, and a later one keeps the right files', async () => {
+  const { now, net, done } = twoVersions();
+  for (const late of ['/style.css', '/app.js', '/']) {
+    let spreading = true;
+    const sw = loadServiceWorker(now.sw, { origin: ORIGIN, fetch: net(path => spreading && path === late) });
+    await assert.rejects(sw.install(), /another version/, late);
+    assert.ok(!sw.puts.includes(ORIGIN + { '/style.css': '/style.css?v=css1', '/app.js': '/app.js?v=js1', '/': '/' }[late]), late);
+    spreading = false;
+    await sw.install();
+    await sw.activate();
+    assert.equal(await (await sw.fetch('/style.css?v=css1')).response.text(), 'body{order:1}');
+    assert.equal(await (await sw.fetch('/app.js?v=js1')).response.text(), 'console.log(1)');
+    assert.match(await (await sw.fetch('/', { mode: 'navigate' })).response.text(), /v=js1/);
+  }
+  done();
+});
+
+test('a wrong file already kept under the right address is replaced at the next install', async () => {
+  const { now, net, done } = twoVersions();
+  const sw = loadServiceWorker(now.sw, { origin: ORIGIN, fetch: net(() => false) });
+  await (await sw.caches.open('test-shell-older')).put('/style.css?v=css1', new Response('body{order:0}'));
+  await sw.install();
+  await sw.activate();
+  assert.equal(await (await sw.fetch('/style.css?v=css1')).response.text(), 'body{order:1}');
+  done();
+});
+
+test('a shell file no longer in the cache: the previous version is answered if need be, never kept', async () => {
+  const { now, net, done } = twoVersions();
+  let spreading = true;
+  const sw = loadServiceWorker(now.sw, { origin: ORIGIN, fetch: net(() => spreading) });
+  assert.equal(await (await sw.fetch('/app.js?v=js1')).response.text(), 'console.log(0)');
+  assert.deepEqual(sw.puts, []);
+  spreading = false;
+  assert.equal(await (await sw.fetch('/app.js?v=js1')).response.text(), 'console.log(1)');
+  assert.deepEqual(sw.puts, [ORIGIN + '/app.js?v=js1']);
+  done();
 });
 
 test('icons: the logo, a full maskable square and an opaque Apple icon', () => {

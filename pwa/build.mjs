@@ -75,9 +75,12 @@ export function manifest(app, lang = DEFAULT_LANG) {
   };
 }
 
-/** The service worker's source for a version and a shell (the list of same-origin URLs kept for offline). */
-export function serviceWorker({ app, version, shell, offline = OFFLINE, fonts = FONT_HOSTS }) {
-  const config = { app, version, shell: [...new Set(shell)], offline, fonts };
+/**
+ * The service worker's source for a version and a shell (the list of same-origin URLs kept for offline). `hashes`: the
+ * start (16 hex digits) of the SHA-256 of the scripts and styles among them, which the worker checks before it keeps one.
+ */
+export function serviceWorker({ app, version, shell, hashes = {}, offline = OFFLINE, fonts = FONT_HOSTS }) {
+  const config = { app, version, shell: [...new Set(shell)], hashes, offline, fonts };
   return `const PWA = ${JSON.stringify(config)};\n` + readFileSync(new URL('./sw.js', here), 'utf8');
 }
 
@@ -182,15 +185,16 @@ export function buildPwa(dist, app) {
 
   // The version: everything the shell holds, so any change in it is a new worker.
   const h = createHash('sha256');
+  // The scripts and styles, which must all come from this build (images may be recompressed on their way).
+  const hashes = {};
   for (const url of shell) {
     const file = url === '/' ? 'index.html' : url === OFFLINE ? 'offline.html' : url.split('?')[0].slice(1);
-    h.update(url)
-      .update('\0')
-      .update(readFileSync(join(dir, file)))
-      .update('\0');
+    const content = readFileSync(join(dir, file));
+    h.update(url).update('\0').update(content).update('\0');
+    if (/\.(js|css)$/.test(file)) hashes[url] = createHash('sha256').update(content).digest('hex').slice(0, 16);
   }
   const version = h.digest('hex').slice(0, 12);
-  writeFileSync(join(dir, 'sw.js'), serviceWorker({ app: app.id, version, shell }));
+  writeFileSync(join(dir, 'sw.js'), serviceWorker({ app: app.id, version, shell, hashes }));
 
   const manifests = ['/manifest.webmanifest', ...LANGS.map(l => `/manifest.${l}.webmanifest`)];
   appendFileSync(
