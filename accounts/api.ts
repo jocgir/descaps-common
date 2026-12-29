@@ -141,13 +141,14 @@ async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: st
   }
 }
 /** Tells the account's other addresses that one is about to be added: before it is, so that if the day's emails ran out in
- *  the meantime and nobody was told, it is not. The daily limits were checked by finishAddEmail. */
-async function tellAddressAdded(cfg: AccountsConfig, req: Request, accountId: string, raw: unknown, o: AccountApiOptions): Promise<void> {
+ *  the meantime and nobody was told, it is not. Returns how many were told. The daily limits were checked by finishAddEmail. */
+async function tellAddressAdded(cfg: AccountsConfig, req: Request, accountId: string, raw: unknown, o: AccountApiOptions): Promise<number> {
   const email = normEmail(raw);
   const { told, ranOut } = await tell(cfg, req, o, await noticeAudience(cfg.db, accountId), (p, lang) =>
     addressMail('added', { ...p, email }, lang),
   );
   if (ranOut && !told) throw ranOut;
+  return told;
 }
 /** Removes an address or makes it primary, then tells those who were to be told before it: whoever did it cannot be the only
  *  one to know. A removed address comes first; when the day's emails do not reach everyone, only the first is told. */
@@ -246,7 +247,12 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
       return view(devCode ? { devCode } : {});
     }
     case '/emails/confirm':
-      await finishAddEmail(cfg, a.id, { email: b.email, code: b.code, tell: () => tellAddressAdded(cfg, req, a.id, b.email, o) });
+      await finishAddEmail(cfg, a.id, {
+        email: b.email,
+        code: b.code,
+        session: a.hash,
+        tell: () => tellAddressAdded(cfg, req, a.id, b.email, o),
+      });
       break;
     case '/emails/primary':
       await changeAddress(cfg, req, o, a.id, 'primary', b.email);

@@ -83,6 +83,7 @@ const passwordStmt = async (cfg: AccountsConfig, accountId: string, password: st
 const claimStmt = (db: D1Database, accountId: string, email: string): D1PreparedStatement =>
   db
     .prepare(`UPDATE members SET email=?1 WHERE account_id=?2 AND email IS NULL AND active=1
+    AND EXISTS (SELECT 1 FROM account_emails WHERE email=?1 AND account_id=?2)
     AND NOT EXISTS (SELECT 1 FROM members o WHERE o.group_id=members.group_id AND o.email=?1)`)
     .bind(email, accountId);
 
@@ -261,11 +262,13 @@ export async function startAddEmail(
   return { email, code: await issueCode(cfg, { email, purpose: 'add', ip: o.ip, accountId }) };
 }
 /** The code of an added address: it is confirmed. An account without a primary address (made by an old member link)
- *  takes it as its primary one, and its linked members without an address get it. */
+ *  takes it as its primary one, and its linked members without an address get it. `tell` sends the notices before that and
+ *  returns how many went out. `session`: the session that asks (its hash), which must still be open once they have: resetting
+ *  the password meanwhile ends it. */
 export async function finishAddEmail(
   cfg: AccountsConfig,
   accountId: string,
-  o: { email: unknown; code: unknown; tell?: () => Promise<void> },
+  o: { email: unknown; code: unknown; tell?: () => Promise<number>; session?: string },
 ): Promise<void> {
   const { db } = cfg,
     email = cleanEmail(o.email);
@@ -276,15 +279,28 @@ export async function finishAddEmail(
   const taken = await db.prepare('SELECT id FROM accounts WHERE email=? AND id<>?').bind(email, accountId).first();
   if (taken) refuse(409, 'account.emailTaken');
   const takeBack = await canTellAddress(cfg, accountId, true);
+  let told = 0;
   try {
-    await o.tell?.();
-    await db.batch([
-      db.prepare('INSERT INTO account_emails (email,account_id,confirmed) VALUES (?,?,?)').bind(email, accountId, now()),
-      db.prepare('UPDATE accounts SET email=? WHERE id=? AND email IS NULL').bind(email, accountId),
+    told = (await o.tell?.()) ?? 0;
+    const [added] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO account_emails (email,account_id,confirmed) SELECT ?1,?2,?3
+           WHERE ?4 IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE hash=?4 AND account_id=?2)
+           RETURNING email`,
+        )
+        .bind(email, accountId, now(), o.session ?? null),
+      db
+        .prepare(
+          `UPDATE accounts SET email=?1 WHERE id=?2 AND email IS NULL
+           AND EXISTS (SELECT 1 FROM account_emails WHERE email=?1 AND account_id=?2)`,
+        )
+        .bind(email, accountId),
       claimStmt(db, accountId, email),
     ]);
+    if (!added.results.length) refuse(401, 'account.signInRequired');
   } catch (e) {
-    if (takeBack.length) await db.batch(takeBack);
+    if (!told && takeBack.length) await db.batch(takeBack); // emails that went out count, whatever came of the address
     if (await accountOfEmail(db, email)) refuse(409, 'account.emailTaken'); // confirmed elsewhere at the same moment
     throw e;
   }

@@ -199,13 +199,25 @@ test('with one email left, the person removed is told; and no code is sent for a
   await p.call('/api/account/emails', { email: 'c@x.test' });
 });
 
-test('an address confirmed elsewhere at the same moment is refused, not crashed on, and does not count', async () => {
+test('an address confirmed elsewhere at the same moment is refused, not crashed on; the email sent counts', async () => {
   const { db, p } = setup();
   await p.signUp('jo@x.test');
   sql(db, "INSERT INTO accounts (id,email,created) VALUES ('other','o@x.test','2026-01-01')");
   p.meanwhile = () => sql(db, "INSERT INTO account_emails (email,account_id,confirmed) VALUES ('b@x.test','other','2026-01-01')");
   await assert.rejects(p.addAddress('b@x.test'), /account\.emailTaken/);
-  assert.deepEqual(rows(db, "SELECT SUM(n) n FROM throttle WHERE key LIKE 'addrday:%' OR key='day:pkmail'"), [{ n: 0 }]);
+  assert.deepEqual(rows(db, "SELECT SUM(n) n FROM throttle WHERE key LIKE 'addrday:%' OR key='day:pkmail'"), [{ n: 2 }]);
+});
+
+test('a reset while the notice of an address goes out: the address is not added, nor given to a member', async () => {
+  const { db, p } = setup();
+  await p.signUp('jo@x.test');
+  sql(db, "INSERT INTO members (id,group_id,name,email,account_id,created) SELECT 'm','g','Jo',NULL,id,'2026-01-01' FROM accounts");
+  sql(db, 'UPDATE accounts SET email=NULL');
+  p.meanwhile = () => sql(db, 'DELETE FROM sessions'); // what the reset does to them
+  await assert.rejects(p.addAddress('evil@x.test'), /account\.signInRequired/);
+  assert.deepEqual(emails(db), ['jo@x.test']);
+  assert.deepEqual(rows(db, 'SELECT email FROM accounts UNION ALL SELECT email FROM members'), [{ email: null }, { email: null }]);
+  assert.equal(p.told().to.length, 1);
 });
 
 test('a reset ends what was under way: a passkey being added, a code for another address', async () => {
