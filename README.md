@@ -100,7 +100,7 @@ One passkey signs in to every app of descaps.ca: its owner (rp.id) is `descaps.c
 An address added, removed or made primary is told by email, like an added passkey (`accounts/notices.ts`): to the primary address and the oldest one **as they were before the change**, and to a removed address. Whoever got hold of a session cannot make themselves the only one told.
 
 - **Adding** an address is refused when the day's emails could not tell of it, as for a passkey.
-- **Removing** one, or changing the primary one, is never refused: 6 such changes a day are told per account, and past that they are only logged. Refusing them would let an intruder keep the owner from putting things right.
+- **Removing** one, or changing the primary one, is never refused: 6 such changes a day are told per account, and past that they are only logged. When the emails left do not reach everyone, the removed address is told first. Refusing them would let an intruder keep the owner from putting things right.
 - A notice does not undo anything: someone who loses every address of theirs from the account can no longer get in by themselves.
 
 ### My account: one page in every app
@@ -243,7 +243,7 @@ Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `t
 
 ### Upgrading to 2.12.0
 
-No migration, and nothing to change in an app: bump the version. An app that gives `sendNotice` gets the new notices in its own frame.
+No new migration (from a version before 2.11.0, run `0004-passkeys.sql` first: resetting a password now needs it too), and nothing to change in an app: bump the version. An app that gives `sendNotice` gets the new notices in its own frame.
 
 - Resetting a forgotten password now removes the account's passkeys.
 - A change of address is told by email. Tests that count the emails of « My account », or add more than 5 addresses a day to an account, may need a change.

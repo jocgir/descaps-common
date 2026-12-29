@@ -11,6 +11,7 @@ import {
   accountApi,
   accountsConfig,
   addressMail,
+  finishAddPasskey,
   signInApi,
   type Mail,
   type PasskeyCreation,
@@ -27,7 +28,9 @@ function setup(dev = false) {
     cookie: '',
     code: '',
     notices: [] as { to: string; mail: Mail }[],
+    cfg,
     fail: null as Error | null,
+    meanwhile: null as (() => void) | null,
     async call<T>(url: string, body: unknown = {}): Promise<T> {
       const req = new Request(POTLUCK + url, {
         method: 'POST',
@@ -40,6 +43,7 @@ function setup(dev = false) {
       };
       const sendNotice = async (to: string, mail: Mail) => {
         if (p.fail) throw p.fail;
+        p.meanwhile?.();
         p.notices.push({ to, mail });
       };
       try {
@@ -89,7 +93,7 @@ test('an intruder who brings their own address cannot become the only one told',
   assert.match(t.text, /evil@x\.test is now your account's primary address/);
   await p.call('/api/account/emails/remove', { email: 'JO@x.test ' });
   t = p.told();
-  assert.deepEqual(t.to, ['evil@x.test', 'jo@x.test'], 'the removed address learns of it');
+  assert.deepEqual(t.to, ['jo@x.test', 'evil@x.test'], 'the removed address learns of it, first');
   assert.match(t.text, /jo@x\.test was just removed/);
   assert.deepEqual(emails(db), ['evil@x.test']);
 });
@@ -104,7 +108,7 @@ test('a removed address is told even when it is neither the primary one nor the 
   await p.call('/api/account/emails/primary', { email: 'b@x.test' });
   p.told();
   await p.call('/api/account/emails/remove', { email: 'c@x.test' });
-  assert.deepEqual(p.told().to, ['b@x.test', 'a@x.test', 'c@x.test']);
+  assert.deepEqual(p.told().to, ['c@x.test', 'b@x.test', 'a@x.test']);
 });
 
 test('nothing is told of what did not change: a refused change, or the primary address chosen again', async () => {
@@ -165,6 +169,65 @@ test('an email that fails to go out does not undo the change', async () => {
   p.fail = new Error('down');
   await p.addAddress('b@x.test');
   assert.deepEqual(emails(db), ['b@x.test', 'jo@x.test']);
+});
+
+test('the emails running out at the very moment an address is added: it is not, and does not count', async () => {
+  const { db, p } = setup();
+  await p.signUp('jo@x.test');
+  sql(db, "INSERT INTO members (id,group_id,name,email,account_id,created) SELECT 'm','g','Jo',NULL,id,'2026-01-01' FROM accounts");
+  p.fail = new Refusal(429, 'account.tooManyMailsToday');
+  await assert.rejects(p.addAddress('evil@x.test'), /account\.tooManyMailsToday/);
+  assert.deepEqual(emails(db), ['jo@x.test']);
+  assert.deepEqual(rows(db, 'SELECT email FROM members'), [{ email: null }], 'nor given to a member');
+  assert.deepEqual(rows(db, "SELECT SUM(n) n FROM throttle WHERE key LIKE 'addrday:%' OR key='day:pkmail'"), [{ n: 0 }]);
+});
+
+test('with one email left, the person removed is told; and no code is sent for an address that would then be refused', async () => {
+  const { db, p } = setup();
+  await p.signUp('jo@x.test');
+  await p.addAddress('evil@x.test');
+  await p.call('/api/account/emails/primary', { email: 'evil@x.test' });
+  p.told();
+  const left = (key: string, n: number) => sql(db, `INSERT OR REPLACE INTO throttle (key,n,start) VALUES ('${key}',${n},${Date.now()})`);
+  left('day:pkmail', NOTICES_PER_DAY - 1);
+  await p.call('/api/account/emails/remove', { email: 'jo@x.test' });
+  assert.deepEqual(p.told().to, ['jo@x.test']);
+  sql(db, "DELETE FROM throttle WHERE key='day:pkmail'");
+  left('day:app', LIMITS.perDay - 1); // the code itself would take it
+  await assert.rejects(p.call('/api/account/emails', { email: 'c@x.test' }), /account\.tooManyMailsToday/);
+  left('day:app', LIMITS.perDay - 2);
+  await p.call('/api/account/emails', { email: 'c@x.test' });
+});
+
+test('an address confirmed elsewhere at the same moment is refused, not crashed on, and does not count', async () => {
+  const { db, p } = setup();
+  await p.signUp('jo@x.test');
+  sql(db, "INSERT INTO accounts (id,email,created) VALUES ('other','o@x.test','2026-01-01')");
+  p.meanwhile = () => sql(db, "INSERT INTO account_emails (email,account_id,confirmed) VALUES ('b@x.test','other','2026-01-01')");
+  await assert.rejects(p.addAddress('b@x.test'), /account\.emailTaken/);
+  assert.deepEqual(rows(db, "SELECT SUM(n) n FROM throttle WHERE key LIKE 'addrday:%' OR key='day:pkmail'"), [{ n: 0 }]);
+});
+
+test('a reset ends what was under way: a passkey being added, a code for another address', async () => {
+  const { db, p } = setup();
+  await p.signUp('jo@x.test', 'old lamp under rain');
+  const o = await p.call<PasskeyCreation>('/api/account/passkeys/options');
+  const response = await new Authenticator(POTLUCK).create(o);
+  await p.call('/api/account/emails', { email: 'evil@x.test' });
+  const id = rows(db, 'SELECT id FROM accounts')[0].id as string,
+    session = rows(db, 'SELECT hash FROM sessions')[0].hash as string;
+  sql(db, "DELETE FROM account_codes WHERE purpose='signin'");
+  await p.call('/api/auth/reset', { email: 'jo@x.test' });
+  // The request to add is past its challenge when the reset happens: put back, as if it had been read before.
+  const challenge = rows(db, 'SELECT * FROM passkey_challenges')[0];
+  await p.call('/api/auth/reset/finish', { email: 'jo@x.test', code: p.code, password: 'green door in snow' });
+  assert.equal(rows(db, 'SELECT email FROM account_codes').filter(r => r.email === 'evil@x.test').length, 0);
+  sql(db, `INSERT INTO passkey_challenges VALUES ('${challenge.hash}','add','${id}',${challenge.expires})`);
+  await assert.rejects(
+    finishAddPasskey(p.cfg, new Request(POTLUCK), id, { response, name: 'x', session }),
+    (e: unknown) => e instanceof Refusal && e.key === 'account.passkeyNotAdded',
+  );
+  assert.equal(rows(db, 'SELECT id FROM account_passkeys').length, 0);
 });
 
 test('a local run has no limit on changes: its emails are simulated', async () => {

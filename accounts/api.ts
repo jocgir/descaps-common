@@ -36,7 +36,7 @@ import { needsEmail } from './membership.ts';
 import { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
 import { MAX_IMAGES, accountImages, addImage, chooseAppImage, removeImage, serveImage, setDefaultImage } from './images.ts';
 import { sendAccountMail, type Mail } from './mail.ts';
-import { addressMail, canBeTold, changeLimit, noticeAudience, type AddressChange, type Told } from './notices.ts';
+import { addressMail, canBeTold, changeLimit, noticeAudience, type Told } from './notices.ts';
 import {
   MAX_PASSKEYS,
   accountPasskeys,
@@ -140,31 +140,47 @@ async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: st
     throw ranOut;
   }
 }
-/** Makes a change of address, then tells those who were told of the account before it: a new address cannot be the only one
- *  to know, and a removed one learns that it was. */
+/** Tells the account's other addresses that one is about to be added: before it is, so that if the day's emails ran out in
+ *  the meantime and nobody was told, it is not. The daily limits were checked by finishAddEmail. */
+async function tellAddressAdded(cfg: AccountsConfig, req: Request, accountId: string, raw: unknown, o: AccountApiOptions): Promise<void> {
+  const email = normEmail(raw);
+  const { told, ranOut } = await tell(cfg, req, o, await noticeAudience(cfg.db, accountId), (p, lang) =>
+    addressMail('added', { ...p, email }, lang),
+  );
+  if (ranOut && !told) throw ranOut;
+}
+/** Removes an address or makes it primary, then tells those who were to be told before it: whoever did it cannot be the only
+ *  one to know. A removed address comes first; when the day's emails do not reach everyone, only the first is told. */
 async function changeAddress(
   cfg: AccountsConfig,
   req: Request,
   o: AccountApiOptions,
   accountId: string,
-  what: AddressChange,
+  what: 'removed' | 'primary',
   raw: unknown,
-  change: () => Promise<void>,
 ): Promise<void> {
-  const email = normEmail(raw),
-    to = await noticeAudience(cfg.db, accountId);
-  await change();
-  if (what === 'primary' && to[0]?.email === email) return; // it was already
-  if (what === 'removed' && to.length && !to.some(x => x.email === email)) to.push({ email, lang: to[0].lang });
-  if (what !== 'added') {
-    // An added address was counted with the change itself (finishAddEmail).
+  const email = normEmail(raw);
+  let to = await noticeAudience(cfg.db, accountId);
+  const primary = to[0]?.email;
+  if (what === 'removed') {
+    await removeEmail(cfg.db, accountId, email);
+    to = [{ email, lang: to[0]?.lang ?? null }, ...to.filter(x => x.email !== email)];
+  } else {
+    await makePrimary(cfg.db, accountId, email);
+    if (primary === email) return; // it was already
+  }
+  const fits = async (n: number): Promise<boolean> => {
     try {
-      await canBeTold(cfg, to.length, changeLimit(accountId), true);
+      await canBeTold(cfg, n, changeLimit(accountId), true);
+      return true;
     } catch (e) {
-      if (!(e instanceof Refusal)) throw e;
-      console.log('Change of address not told:', e.message);
-      return;
+      if (e instanceof Refusal) return false;
+      throw e;
     }
+  };
+  if (!(await fits(to.length))) {
+    to = to.slice(0, 1);
+    if (!to.length || !(await fits(1))) return console.log('Change of address not told: no email left today');
   }
   await tell(cfg, req, o, to, (p, lang) => addressMail(what, { ...p, email }, lang));
 }
@@ -230,13 +246,13 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
       return view(devCode ? { devCode } : {});
     }
     case '/emails/confirm':
-      await changeAddress(cfg, req, o, a.id, 'added', b.email, () => finishAddEmail(cfg, a.id, { email: b.email, code: b.code }));
+      await finishAddEmail(cfg, a.id, { email: b.email, code: b.code, tell: () => tellAddressAdded(cfg, req, a.id, b.email, o) });
       break;
     case '/emails/primary':
-      await changeAddress(cfg, req, o, a.id, 'primary', b.email, () => makePrimary(cfg.db, a.id, b.email));
+      await changeAddress(cfg, req, o, a.id, 'primary', b.email);
       break;
     case '/emails/remove':
-      await changeAddress(cfg, req, o, a.id, 'removed', b.email, () => removeEmail(cfg.db, a.id, b.email));
+      await changeAddress(cfg, req, o, a.id, 'removed', b.email);
       break;
     case '/password':
       await setPassword(cfg, a.id, { current: b.current, password: b.password }, a.hash);
@@ -260,7 +276,13 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
     case '/passkeys/options':
       return json(await startAddPasskey(cfg, req, a.id));
     case '/passkeys/add':
-      await tellPasskeyAdded(cfg, req, a.id, await finishAddPasskey(cfg, req, a.id, { response: b.response, name: b.name }), o);
+      await tellPasskeyAdded(
+        cfg,
+        req,
+        a.id,
+        await finishAddPasskey(cfg, req, a.id, { response: b.response, name: b.name, session: a.hash }),
+        o,
+      );
       break;
     case '/passkeys/rename':
       await renamePasskey(cfg.db, a.id, b.id, b.name);

@@ -100,7 +100,7 @@ Une seule clé d'accès connecte à toutes les apps de descaps.ca : son proprié
 Une adresse ajoutée, retirée ou devenue principale est annoncée par courriel, comme une clé d'accès ajoutée (`accounts/notices.ts`) : à l'adresse principale et à la plus ancienne **telles qu'elles étaient avant le changement**, et à l'adresse retirée. Quelqu'un qui a mis la main sur une session ne peut donc pas être le seul prévenu.
 
 - **Ajouter** une adresse est refusé quand les courriels du jour ne permettent pas de l'annoncer, comme pour une clé.
-- **En retirer** une, ou changer la principale, n'est jamais refusé : 6 changements par jour sont annoncés par compte, et au-delà ils sont seulement notés dans le journal. Les refuser permettrait à un intrus d'empêcher la personne de remettre les choses en ordre.
+- **En retirer** une, ou changer la principale, n'est jamais refusé : 6 changements par jour sont annoncés par compte, et au-delà ils sont seulement notés dans le journal. Quand les courriels restants ne suffisent pas pour tout le monde, l'adresse retirée est prévenue en premier. Les refuser permettrait à un intrus d'empêcher la personne de remettre les choses en ordre.
 - Un avis n'annule rien : une personne dont toutes les adresses ont été retirées du compte ne peut plus y entrer par elle-même.
 
 ### Mon compte : une seule page dans chaque app
@@ -243,7 +243,7 @@ Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de
 
 ### Passer à 2.12.0
 
-Aucune migration, et rien à changer dans une app : il suffit de changer la version. Une app qui donne `sendNotice` reçoit les nouveaux avis dans son propre cadre.
+Aucune nouvelle migration (depuis une version d'avant 2.11.0, lancer d'abord `0004-passkeys.sql` : réinitialiser un mot de passe en a maintenant besoin aussi), et rien à changer dans une app : il suffit de changer la version. Une app qui donne `sendNotice` reçoit les nouveaux avis dans son propre cadre.
 
 - Réinitialiser un mot de passe oublié retire maintenant les clés d'accès du compte.
 - Un changement d'adresse est annoncé par courriel. Des tests qui comptent les courriels de « Mon compte », ou qui ajoutent plus de 5 adresses par jour à un compte, peuvent demander un changement.

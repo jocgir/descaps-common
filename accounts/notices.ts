@@ -38,13 +38,19 @@ export interface NoticeLimit {
   refusal: MessageKey;
 }
 /**
- * Refuses a change that `mails` emails could not tell of today. `count`: the change is happening, so it counts; returns
- * what takes the count back. On a local run, emails are only simulated: nothing is refused nor counted.
+ * Refuses a change that `mails` emails could not tell of today (`codes`: and that many codes, sent before it). `count`: the
+ * change is happening, so it counts; returns what takes the count back. On a local run, emails are only simulated: nothing is refused nor counted.
  */
-export async function canBeTold(cfg: AccountsConfig, mails: number, own: NoticeLimit, count: boolean): Promise<D1PreparedStatement[]> {
+export async function canBeTold(
+  cfg: AccountsConfig,
+  mails: number,
+  own: NoticeLimit,
+  count: boolean,
+  codes = 0,
+): Promise<D1PreparedStatement[]> {
   if (cfg.dev) return [];
   const { db } = cfg;
-  await underLimit(db, 'day:app', LIMITS.perDay - mails + 1, DAY, 'account.tooManyMailsToday');
+  await underLimit(db, 'day:app', LIMITS.perDay - mails - codes + 1, DAY, 'account.tooManyMailsToday');
   await underLimit(db, 'day:pkmail', NOTICES_PER_DAY - mails + 1, DAY, 'account.tooManyMailsToday');
   await underLimit(db, own.key, own.perDay, DAY, own.refusal);
   if (!count) return [];

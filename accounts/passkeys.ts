@@ -218,12 +218,13 @@ export const PASSKEY_RP_NAME = 'descaps.ca';
 /** A passkey's name, on one line. */
 const cleanName = (raw: unknown): string | null => clip(text(raw).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' '), PASSKEY_NAME_MAX);
 
-/** The new passkey: checked, then kept for the account. Returns its id. */
+/** The new passkey: checked, then kept for the account. Returns its id. `session`: the session that asks (its hash), which
+ *  must still be open: resetting the password meanwhile ends it, and removes the passkeys. */
 export async function finishAddPasskey(
   cfg: AccountsConfig,
   req: Request,
   accountId: string,
-  o: { response: unknown; name: unknown },
+  o: { response: unknown; name: unknown; session: string },
 ): Promise<string> {
   const { db } = cfg,
     site = siteOf(cfg, req);
@@ -263,6 +264,7 @@ export async function finishAddPasskey(
     .prepare(
       `INSERT INTO account_passkeys (id,account_id,name,public_key,counter,transports,created)
        SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE (SELECT COUNT(*) FROM account_passkeys WHERE account_id=?2)<?8
+         AND EXISTS (SELECT 1 FROM sessions WHERE hash=?9 AND account_id=?2)
        ON CONFLICT(id) DO NOTHING`,
     )
     .bind(
@@ -274,6 +276,7 @@ export async function finishAddPasskey(
       transports.join(',') || null,
       now(),
       MAX_PASSKEYS,
+      o.session,
     )
     .run();
   if (!r.meta.changes) {
