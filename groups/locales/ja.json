@@ -72,5 +72,16 @@
   "account.imageTooBig": "この画像は大きすぎます（最大 {kb} KB）",
   "account.imageType": "この画像は対応していない形式です",
   "account.tooManyImages": "1つのアカウントに登録できる画像は最大 {max} 枚です。先に1枚削除してください。",
-  "account.imageNotFound": "この画像はあなたのアカウントにありません"
+  "account.imageNotFound": "この画像はあなたのアカウントにありません",
+  "account.passkeyUnavailable": "このアドレスではパスキーを使えません",
+  "account.passkeyRefused": "このパスキーは認識されませんでした。アカウントから削除されている場合は、メールアドレスでログインしてください。",
+  "account.passkeyExpired": "このリクエストは期限切れです。もう一度お試しください。",
+  "account.tooManyPasskeyTries": "パスキーの試行回数が多すぎます。しばらくしてからお試しください。",
+  "account.tooManyPasskeys": "1つのアカウントに登録できるパスキーは最大 {max} 個です。先に1つ削除してください。",
+  "account.passkeyNotAdded": "このパスキーを追加できませんでした。もう一度お試しください。",
+  "account.passkeyNameRequired": "このパスキーに名前を付けてください",
+  "account.passkeyNotFound": "このパスキーはあなたのアカウントにありません",
+  "mail.passkey.subject": "アカウントにパスキーが追加されました",
+  "mail.passkey.intro": "{app}（{host}）から、あなたのアカウントにパスキー（顔、指紋、セキュリティキーなど）が追加されました。descaps.ca のすべてのアプリにログインできます。",
+  "mail.passkey.outro": "心当たりがない場合は、「マイアカウント」を開いてこのパスキーを削除し、パスワードがあれば変更してから、すべての端末でログアウトしてください。"
 }

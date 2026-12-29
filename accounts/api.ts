@@ -16,12 +16,17 @@
 //   POST /images/here         { id }           null: this app follows the default again
 //   POST /images/remove       { id }
 //   GET  /images/:id                           the image (no session needed; cached for good)
-//   POST /signout-everywhere                   every session of the account ends, this one too
+//   POST /passkeys/options                     what the browser needs to make a passkey (PasskeyCreation)
+//   POST /passkeys/add         { response, name }   an email tells the person
+//   POST /passkeys/rename      { id, name }
+//   POST /passkeys/remove      { id }
+//   POST /passkeys/offered                     the sign-in form offered a passkey: not again ({ ok })
+//   POST /signout-everywhere                   every session of the account ends, this one too; its passkeys stay
 // Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
 import { refuse } from '../groups/utils.ts';
 import { setAccountLang } from '../groups/account.ts';
-import { isLang, type Lang } from '../i18n/index.ts';
-import type { AppId } from '../apps/index.ts';
+import { isLang, pickLang, type Lang } from '../i18n/index.ts';
+import { descapsApp, type AppId } from '../apps/index.ts';
 import type { AccountsConfig } from './config.ts';
 import type { CodePurpose } from './codes.ts';
 import { sessionAccount, signOutEverywhere, type SessionAccount } from './session.ts';
@@ -29,6 +34,18 @@ import { accountEmails, startAddEmail, finishAddEmail, makePrimary, removeEmail,
 import { needsEmail } from './membership.ts';
 import { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
 import { MAX_IMAGES, accountImages, addImage, chooseAppImage, removeImage, serveImage, setDefaultImage } from './images.ts';
+import { sendAccountMail, type Mail } from './mail.ts';
+import {
+  MAX_PASSKEYS,
+  accountPasskeys,
+  finishAddPasskey,
+  passkeyMail,
+  passkeyOffered,
+  passkeySite,
+  removePasskey,
+  renamePasskey,
+  startAddPasskey,
+} from './passkeys.ts';
 import type { AccountPageView } from './pageTypes.ts';
 
 export type { AccountPageView } from './pageTypes.ts';
@@ -46,6 +63,8 @@ export interface AccountApiOptions {
   imageBase: string;
   /** Emails a code in the app's own frame, in the person's language; { devCode } when it was only simulated. */
   sendCode: (purpose: CodePurpose, to: string, code: string) => Promise<{ devCode?: string }>;
+  /** Emails a notice (a passkey was added) in the app's own frame. Default: the plain text, under the app's name. */
+  sendNotice?: (to: string, mail: Mail) => Promise<unknown>;
   /** The request's IP address, for the codes' limits (default: cf-connecting-ip). */
   ip?: string | null;
   /** The signed-in account, if the app has read it already. */
@@ -55,17 +74,27 @@ export interface AccountApiOptions {
 const json = (x: unknown): Response =>
   new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
-/** The page's view of an account. */
-export async function accountPageView(cfg: AccountsConfig, accountId: string, app: AppId, imageBase: string): Promise<AccountPageView> {
-  const [e, images, need, row] = await Promise.all([
+/** The page's view of an account. `req`: the request, whose address says whether a passkey can be added there. */
+export async function accountPageView(
+  cfg: AccountsConfig,
+  accountId: string,
+  app: AppId,
+  imageBase: string,
+  req?: Request,
+): Promise<AccountPageView> {
+  const [e, images, need, row, passkeys] = await Promise.all([
     accountEmails(cfg.db, accountId),
     accountImages(cfg.db, accountId, app, imageBase),
     needsEmail(cfg.db, accountId),
     cfg.db.prepare('SELECT lang FROM accounts WHERE id=?').bind(accountId).first<{ lang: string | null }>(),
+    accountPasskeys(cfg.db, accountId),
   ]);
   return {
     ...e,
     ...images,
+    passkeys,
+    passkeysHere: !!req && !!passkeySite(req.url, cfg.dev),
+    maxPasskeys: MAX_PASSKEYS,
     needsEmail: need,
     lang: isLang(row?.lang) ? row.lang : null,
     app,
@@ -73,6 +102,27 @@ export async function accountPageView(cfg: AccountsConfig, accountId: string, ap
     passwordMin: PASSWORD_MIN,
     passwordMax: PASSWORD_MAX,
   };
+}
+
+/** Tells every confirmed address of the account that a passkey was added, oldest first: whoever got in by a session or a
+ *  mailbox cannot keep it from the others. The passkey is already there, so an email that fails is only logged. */
+async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: string, o: AccountApiOptions): Promise<void> {
+  const rows = await cfg.db
+    .prepare(
+      'SELECT e.email, a.lang FROM account_emails e JOIN accounts a ON a.id=e.account_id WHERE a.id=? ORDER BY e.confirmed, e.email LIMIT 5',
+    )
+    .bind(accountId)
+    .all<{ email: string; lang: string | null }>();
+  for (const { email, lang: chosen } of rows.results) {
+    const lang = isLang(chosen) ? chosen : pickLang(req),
+      app = descapsApp(o.app, lang).name,
+      mail = passkeyMail({ app, host: new URL(req.url).host }, lang);
+    try {
+      await (o.sendNotice ? o.sendNotice(email, mail) : sendAccountMail(cfg, email, mail, app));
+    } catch (e) {
+      console.log('Passkey notice not sent:', (e as Error).message);
+    }
+  }
 }
 
 /** Handles a request of « My account », or returns null when the path and method are none of its routes. */
@@ -102,6 +152,11 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
     '/images/default',
     '/images/here',
     '/images/remove',
+    '/passkeys/options',
+    '/passkeys/add',
+    '/passkeys/rename',
+    '/passkeys/remove',
+    '/passkeys/offered',
     '/signout-everywhere',
   ];
   if (!routes.includes(path) || (path === '' ? method !== 'GET' : method !== 'POST' && method !== 'PUT')) return null;
@@ -110,7 +165,7 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
   const a = o.account ?? (await sessionAccount(cfg.db, req));
   if (!a) return refuse(401, 'account.signInRequired');
   const view = async (extra: object = {}): Promise<Response> =>
-    json({ ...(await accountPageView(cfg, a.id, o.app, o.imageBase)), ...extra });
+    json({ ...(await accountPageView(cfg, a.id, o.app, o.imageBase, req)), ...extra });
   if (path === '') return view();
 
   let b = o.body;
@@ -157,6 +212,21 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
     case '/images/remove':
       await removeImage(cfg.db, a.id, b.id);
       break;
+    case '/passkeys/options':
+      return json(await startAddPasskey(cfg, req, a.id));
+    case '/passkeys/add':
+      await finishAddPasskey(cfg, req, a.id, { response: b.response, name: b.name });
+      await tellPasskeyAdded(cfg, req, a.id, o);
+      break;
+    case '/passkeys/rename':
+      await renamePasskey(cfg.db, a.id, b.id, b.name);
+      break;
+    case '/passkeys/remove':
+      await removePasskey(cfg.db, a.id, b.id);
+      break;
+    case '/passkeys/offered':
+      await passkeyOffered(cfg.db, a.id);
+      return json({ ok: true });
   }
   return view();
 }

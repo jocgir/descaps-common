@@ -1,19 +1,20 @@
 // « My account », the same page in every app of descaps.ca, drawn in the app's own look: the app gives the element,
 // the route its server mounted accountApi() on, the page's language and its CSS classes (buttons, cards, fields…).
 // It covers the account's addresses (add and confirm by a code, make primary, remove), its password (set or change,
-// with the strength hint; the form is in the page only once asked for), its language (the app's language menu), its
+// with the strength hint; the form is in the page only once asked for), its passkeys (add, rename, remove), its language (the app's language menu), its
 // images (up to 6, made 256-pixel WebP in the browser; one default; « the image used here » for this app) and « Sign
 // out of all my devices ».
 //
 // The texts are descaps-common's (ui/locales/), so every app says the same thing; the server's refusals come in the
 // person's language from the app's API, and show where the action was.
-import { LANG_CHOICES, langOf, type LangChoice } from '../i18n/index.ts';
+import { LANG_CHOICES, formatDate, langOf, type LangChoice } from '../i18n/index.ts';
 import { descapsApps } from '../apps/index.ts';
-import type { AccountPageView } from '../accounts/pageTypes.ts';
+import type { AccountPageView, PasskeyCreation } from '../accounts/pageTypes.ts';
 import { langPicker } from './langPicker.ts';
 import { accountText, loadAccountTexts, type AccountTextKey } from './accountText.ts';
 import { bindPasswordHint } from './passwordHint.ts';
 import { resizeImage } from './resizeImage.ts';
+import { type PasskeyError, deviceName, forgetPasskey, makePasskey, passkeysWork } from './passkey.ts';
 import { addAccountStyles } from './accountStyles.ts';
 import type { Params } from '../i18n/index.ts';
 
@@ -109,6 +110,8 @@ export async function mountAccountPage(
   /** The password form while it is open, the same element through the page's redraws (what is typed in it stays). */
   let passwordForm: HTMLFormElement | null = null;
   let unbindHint: (() => void) | null = null;
+  /** The passkey being named (null id: a new one), with what is typed, through the page's redraws. */
+  let naming: { id: string | null; value: string } | null = null;
 
   const status = (text: string, error = false): void => {
     if (o.notify) {
@@ -208,6 +211,57 @@ export async function mountAccountPage(
     el.querySelector('.ap-password')!.replaceChildren(passwordForm);
   }
 
+  /** The passkeys, where there are some or one can be added. Their names are asked for in place. */
+  const passkeysSection = (v: AccountPageView): string => {
+    const keys = v.passkeys ?? [],
+      canAdd = v.passkeysHere && passkeysWork();
+    if (!keys.length && !canAdd) return '';
+    const nameForm = (
+      submit: AccountTextKey,
+    ): string => `<form ${cls('ap-inline', '')} data-ap="name-passkey" novalidate style="flex-basis:100%">
+        <label class="ap-sr" for="ap-passkey-name">${T('passkeys.name')}</label>
+        <input id="ap-passkey-name" data-id="${esc(naming!.id ?? '')}" ${cls('', c.input)} type="text" autocomplete="off" maxlength="60" placeholder="${T('passkeys.name')}" value="${esc(naming!.value)}" required>
+        <button type="submit" ${cls('', c.button)}>${T(submit)}</button>
+        <button type="button" ${cls('', c.secondary)} data-ap="cancel-passkey">${T('manage.cancel')}</button></form>`;
+    const rows = keys
+      .map(
+        k => `<li ${cls('ap-row', '')}>${
+          naming?.id === k.id
+            ? nameForm('manage.save')
+            : `<span class="ap-addr">${esc(k.name)}</span>
+        <button type="button" ${cls('', c.small)} data-ap="rename-passkey" data-id="${esc(k.id)}" aria-label="${T('passkeys.renameLabel', { name: k.name })}">${T('passkeys.rename')}</button>
+        <button type="button" ${cls('', c.small)} data-ap="remove-passkey" data-id="${esc(k.id)}" aria-label="${T('passkeys.removeLabel', { name: k.name })}">${T('passkeys.remove')}</button>`
+        }
+        <span ${cls('ap-when', c.hint)}>${T('passkeys.addedOn', { date: formatDate(o.lang, k.created) })} · ${k.used ? T('passkeys.usedOn', { date: formatDate(o.lang, k.used) }) : T('passkeys.neverUsed')}</span></li>`,
+      )
+      .join('');
+    const add = !canAdd
+      ? `<p ${cls('', c.hint)}>${T('passkeys.notHere')}</p>`
+      : keys.length >= v.maxPasskeys
+        ? `<p ${cls('', c.hint)}>${T('passkeys.full', { max: v.maxPasskeys })}</p>`
+        : naming && naming.id === null
+          ? nameForm('passkeys.create')
+          : `<button type="button" ${cls('', c.secondary)} data-ap="add-passkey">${T('passkeys.add')}</button>`;
+    return `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-passkeys"><h2 id="ap-h-passkeys" ${cls('', c.heading)}>${T('passkeys.title')}</h2>
+      <p ${cls('', c.hint)}>${T('passkeys.hint')}</p>
+      ${keys.length ? `<ul class="ap-list">${rows}</ul>` : `<p ${cls('', c.hint)}>${T('passkeys.none')}</p>`}
+      <p ${cls('ap-error', c.error)} role="alert" data-ap-err="passkeys"></p>${add}</section>`;
+  };
+  /** Opens (or closes, null) the name's form, and puts the focus where it goes on. */
+  function name(next: typeof naming): void {
+    const last = naming;
+    naming = next;
+    draw(view!);
+    const field = el.querySelector<HTMLInputElement>('#ap-passkey-name');
+    if (field) {
+      field.focus();
+      field.select();
+    } else focusPasskey(last?.id ?? null);
+  }
+  function focusPasskey(id: string | null): void {
+    el.querySelector<HTMLElement>(id ? `[data-ap="rename-passkey"][data-id="${CSS.escape(id)}"]` : '[data-ap="add-passkey"]')?.focus();
+  }
+
   const langSection =
     (): string => `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-lang"><h2 id="ap-h-lang" ${cls('', c.heading)}>${T('lang.title')}</h2>
     <p ${cls('', c.hint)}>${T('lang.hint')}</p>
@@ -247,9 +301,11 @@ export async function mountAccountPage(
       </section>`;
   };
 
-  const signOutSection =
-    (): string => `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-out"><h2 id="ap-h-out" ${cls('', c.heading)}>${T('signout.title')}</h2>
+  const signOutSection = (
+    v: AccountPageView,
+  ): string => `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-out"><h2 id="ap-h-out" ${cls('', c.heading)}>${T('signout.title')}</h2>
     <p ${cls('', c.hint)}>${T('signout.hint')}</p>
+    ${v.passkeys?.length ? `<p ${cls('', c.hint)}>${T('signout.passkeys')}</p>` : ''}
     <button type="button" ${cls('', c.secondary)} data-ap="signout-everywhere">${T('signout.button')}</button>
     <p ${cls('ap-error', c.error)} role="alert"></p></section>`;
 
@@ -286,9 +342,11 @@ export async function mountAccountPage(
 
   function draw(v: AccountPageView): void {
     const focused = focusKey();
+    const typed = el.querySelector<HTMLInputElement>('#ap-passkey-name');
+    if (naming && typed && typed.dataset.id === (naming.id ?? '')) naming.value = typed.value;
     el.innerHTML = `<div class="ap">${o.title === false ? '' : `<h1 ${cls('', c.title)}>${T('title')}</h1>`}
       <p class="ap-status" role="status" aria-live="polite"></p>
-      ${emailsSection(v)}${passwordSection(v)}${imagesSection(v)}${langSection()}${signOutSection()}</div>`;
+      ${emailsSection(v)}${passwordSection(v)}${passkeysSection(v)}${imagesSection(v)}${langSection()}${signOutSection(v)}</div>`;
     keepPassword(v);
     restoreFocus(focused);
   }
@@ -356,6 +414,27 @@ export async function mountAccountPage(
         el.querySelector('.ap-password')!.innerHTML = passwordButton(view!);
         focusPasswordButton();
         break;
+      case 'add-passkey':
+        name({ id: null, value: deviceName() });
+        break;
+      case 'rename-passkey':
+        name({ id: id!, value: view!.passkeys.find(k => k.id === id)?.name ?? '' });
+        break;
+      case 'cancel-passkey':
+        name(null);
+        break;
+      case 'remove-passkey':
+        void act(
+          b,
+          async () => {
+            const key = view!.passkeys.find(k => k.id === id);
+            if (!key || !(await ask(accountText(o.lang, 'passkeys.removeConfirm', { name: key.name })))) return;
+            show(await post('/passkeys/remove', { id }), accountText(o.lang, 'passkeys.removed'));
+            void forgetPasskey(key.id);
+          },
+          errOf('passkeys'),
+        );
+        break;
       case 'use-here':
         void act(
           b,
@@ -415,6 +494,28 @@ export async function mountAccountPage(
           devCodes.delete(email);
           show(v, accountText(o.lang, 'emails.confirmed', { email }));
         });
+        break;
+      case 'name-passkey':
+        void act(
+          f,
+          async () => {
+            const { id } = naming!,
+              value = field('#ap-passkey-name');
+            let v: AccountPageView;
+            if (id) v = await post('/passkeys/rename', { id, name: value });
+            else {
+              const options = await request<PasskeyCreation>('POST', url('/passkeys/options'), {});
+              const response = await makePasskey(options).catch((e: PasskeyError) => {
+                throw new Error(accountText(o.lang, `passkeys.${e.reason}`));
+              });
+              v = await post('/passkeys/add', { response, name: value });
+            }
+            naming = null;
+            show(v, accountText(o.lang, id ? 'passkeys.renamed' : 'passkeys.added'));
+            focusPasskey(id);
+          },
+          el.querySelector('[data-ap-err="passkeys"]'),
+        );
         break;
       case 'password':
         // Its own error line: the refusal of a form cancelled meanwhile must not show in another section.

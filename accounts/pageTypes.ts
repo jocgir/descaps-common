@@ -18,11 +18,43 @@ export interface AccountImages {
   used: string | null;
 }
 
+/** A passkey as « My account » lists it. */
+export interface PasskeyView {
+  id: string;
+  name: string;
+  created: string;
+  /** The last sign-in with it, or null. */
+  used: string | null;
+}
+/** What navigator.credentials.get() needs, in JSON (WebAuthn's PublicKeyCredentialRequestOptionsJSON). */
+export interface PasskeyRequest {
+  challenge: string;
+  rpId: string;
+  allowCredentials: [];
+  userVerification: 'required';
+  timeout: number;
+}
+/** What navigator.credentials.create() needs, in JSON (WebAuthn's PublicKeyCredentialCreationOptionsJSON). */
+export interface PasskeyCreation {
+  challenge: string;
+  rp: { id: string; name: string };
+  user: { id: string; name: string; displayName: string };
+  pubKeyCredParams: { type: 'public-key'; alg: number }[];
+  authenticatorSelection: { residentKey: 'required'; requireResidentKey: true; userVerification: 'required' };
+  excludeCredentials: { type: 'public-key'; id: string; transports?: string[] }[];
+  attestation: 'none';
+  timeout: number;
+}
+
 /** What « My account » shows. */
 export interface AccountPageView extends AccountImages {
   emails: { email: string; primary: boolean }[];
   pending: string[];
   password: boolean;
+  passkeys: PasskeyView[];
+  /** A passkey can be added from this address (not from pages.dev, for one). */
+  passkeysHere: boolean;
+  maxPasskeys: number;
   /** An old account without a confirmed address: the page asks for one first. */
   needsEmail: boolean;
   lang: Lang | null;
@@ -36,10 +68,14 @@ export interface AccountPageView extends AccountImages {
 
 /** What signing in's /start answers. */
 export type SignInStart = { method: 'password' } | { method: 'code'; known: boolean; devCode?: string };
-/** What /code and /password answer (with the session cookie). */
+/** What /code, /password and /passkey answer (with the session cookie). */
 export interface SignedIn {
   ok: true;
   created: boolean;
+  /** /passkey: the account's primary address, which the page did not ask for. */
+  email?: string;
+  /** /code: the account may be offered a passkey (it never was, and has none). */
+  offerPasskey?: true;
 }
 /** What /reset answers. */
 export interface CodeSent {

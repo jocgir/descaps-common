@@ -72,5 +72,16 @@
   "account.imageTooBig": "यह छवि बहुत बड़ी है (अधिकतम {kb} KB)",
   "account.imageType": "यह छवि स्वीकृत प्रारूप में नहीं है",
   "account.tooManyImages": "एक खाते में अधिकतम {max} छवियाँ हो सकती हैं। पहले एक हटाएँ।",
-  "account.imageNotFound": "यह छवि आपके खाते में नहीं है"
+  "account.imageNotFound": "यह छवि आपके खाते में नहीं है",
+  "account.passkeyUnavailable": "इस पते पर पासकी काम नहीं करतीं",
+  "account.passkeyRefused": "यह पासकी पहचानी नहीं गई। अगर इसे आपके खाते से हटाया गया है, तो अपने ईमेल पते से साइन इन करें।",
+  "account.passkeyExpired": "इस अनुरोध का समय समाप्त हो गया। फिर से कोशिश करें।",
+  "account.tooManyPasskeyTries": "पासकी से बहुत ज़्यादा कोशिशें हुईं। बाद में फिर कोशिश करें।",
+  "account.tooManyPasskeys": "एक खाते में अधिकतम {max} पासकी हो सकती हैं। पहले एक हटाएँ।",
+  "account.passkeyNotAdded": "यह पासकी जोड़ी नहीं जा सकी। फिर से कोशिश करें।",
+  "account.passkeyNameRequired": "इस पासकी को एक नाम दें",
+  "account.passkeyNotFound": "यह पासकी आपके खाते में नहीं है",
+  "mail.passkey.subject": "आपके खाते में एक पासकी जोड़ी गई",
+  "mail.passkey.intro": "{app} ({host}) से आपके खाते में अभी एक पासकी (चेहरा, फ़िंगरप्रिंट, सुरक्षा कुंजी…) जोड़ी गई है। इससे descaps.ca के सभी ऐप में साइन इन किया जा सकता है।",
+  "mail.passkey.outro": "अगर यह आपने नहीं किया: “मेरा खाता” खोलें, यह पासकी हटाएँ, पासवर्ड हो तो उसे बदलें, फिर अपने सभी डिवाइस से साइन आउट करें।"
 }

@@ -1,4 +1,4 @@
-// The shared accounts of descaps.ca: sessions, sign-up and sign-in (password or emailed code), addresses, membership
+// The shared accounts of descaps.ca: sessions, sign-up and sign-in (password, emailed code or passkey), addresses, membership
 // by confirmed address, account emails. The tables are in schema.sql; their changes in migrations/.
 export * from './config.ts';
 export * from './crypto.ts';
@@ -10,5 +10,6 @@ export * from './mail.ts';
 export * from './passwordRules.ts';
 export * from './pwned.ts';
 export * from './images.ts';
+export * from './passkeys.ts';
 export * from './api.ts';
 export * from './signInApi.ts';

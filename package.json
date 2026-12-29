@@ -93,6 +93,8 @@
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "country-flag-icons": "^1.6.20",
     "intl-messageformat": "^13.0.0"
   }

@@ -72,5 +72,16 @@
   "account.imageTooBig": "Esta imagem é pesada demais (no máximo {kb} KB)",
   "account.imageType": "Esta imagem não está num formato aceito",
   "account.tooManyImages": "Uma conta tem no máximo {max} imagens. Remova uma primeiro.",
-  "account.imageNotFound": "Esta imagem não está na sua conta"
+  "account.imageNotFound": "Esta imagem não está na sua conta",
+  "account.passkeyUnavailable": "As chaves de acesso não funcionam neste endereço",
+  "account.passkeyRefused": "Esta chave de acesso não foi reconhecida. Se ela foi removida da sua conta, entre com seu endereço de e-mail.",
+  "account.passkeyExpired": "Esta solicitação expirou. Tente de novo.",
+  "account.tooManyPasskeyTries": "Tentativas demais com uma chave de acesso. Tente mais tarde.",
+  "account.tooManyPasskeys": "Uma conta tem no máximo {max} chaves de acesso. Remova uma primeiro.",
+  "account.passkeyNotAdded": "Não foi possível adicionar esta chave de acesso. Tente de novo.",
+  "account.passkeyNameRequired": "Dê um nome a esta chave de acesso",
+  "account.passkeyNotFound": "Esta chave de acesso não está na sua conta",
+  "mail.passkey.subject": "Uma chave de acesso foi adicionada à sua conta",
+  "mail.passkey.intro": "Uma chave de acesso (rosto, impressão digital, chave de segurança…) acaba de ser adicionada à sua conta a partir de {app} ({host}). Ela permite entrar em todos os aplicativos de descaps.ca.",
+  "mail.passkey.outro": "Se não foi você: abra “Minha conta”, remova esta chave de acesso, troque sua senha se tiver uma e desconecte todos os seus dispositivos."
 }

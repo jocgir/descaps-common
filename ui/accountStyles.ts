@@ -7,6 +7,7 @@ export const ACCOUNT_PAGE_CSS = `
 :where(.ap-list) {list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
 :where(.ap-row) {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 :where(.ap-addr) {font-weight:600;overflow-wrap:anywhere;margin-inline-end:auto}
+:where(.ap-when) {flex-basis:100%;margin:0}
 :where(.ap-tag) {font-size:.8em;padding:.1em .6em;border-radius:999px;border:1px solid var(--ap-line,color-mix(in srgb,currentColor 25%,transparent))}
 :where(.ap-inline) {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 :where(.ap-inline input) {flex:1 1 12rem;min-width:0}

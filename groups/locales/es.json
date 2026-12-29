@@ -72,5 +72,16 @@
   "account.imageTooBig": "Esta imagen es demasiado pesada (como máximo {kb} KB)",
   "account.imageType": "Esta imagen no está en un formato aceptado",
   "account.tooManyImages": "Una cuenta tiene como máximo {max} imágenes. Quita una primero.",
-  "account.imageNotFound": "Esta imagen no está en tu cuenta"
+  "account.imageNotFound": "Esta imagen no está en tu cuenta",
+  "account.passkeyUnavailable": "Las llaves de acceso no funcionan en esta dirección",
+  "account.passkeyRefused": "No se reconoce esta llave de acceso. Si se quitó de tu cuenta, inicia sesión con tu dirección de correo.",
+  "account.passkeyExpired": "Esta solicitud ha caducado. Vuelve a intentarlo.",
+  "account.tooManyPasskeyTries": "Demasiados intentos con una llave de acceso. Inténtalo más tarde.",
+  "account.tooManyPasskeys": "Una cuenta tiene como máximo {max} llaves de acceso. Quita una primero.",
+  "account.passkeyNotAdded": "No se pudo añadir esta llave de acceso. Vuelve a intentarlo.",
+  "account.passkeyNameRequired": "Pon un nombre a esta llave de acceso",
+  "account.passkeyNotFound": "Esta llave de acceso no está en tu cuenta",
+  "mail.passkey.subject": "Se añadió una llave de acceso a tu cuenta",
+  "mail.passkey.intro": "Se acaba de añadir una llave de acceso (rostro, huella, llave de seguridad…) a tu cuenta desde {app} ({host}). Permite iniciar sesión en todas las aplicaciones de descaps.ca.",
+  "mail.passkey.outro": "Si no fuiste tú: abre «Mi cuenta», quita esta llave de acceso, cambia tu contraseña si tienes una y cierra la sesión en todos tus dispositivos."
 }

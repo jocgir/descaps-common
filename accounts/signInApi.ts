@@ -8,11 +8,14 @@
 //   /password      { email, password }             → { ok, created: false } and the session cookie
 //   /reset         { email }                       → { ok, devCode? } (the same answer whether the account exists)
 //   /reset/finish  { email, code, password }       → { ok } (never signs in; every session of the account ends)
+//   /passkey-start {}                              → what the browser needs to ask for a passkey (PasskeyRequest)
+//   /passkey       { response }                    → { ok, created: false, email } and the session cookie
 //   /signout                                       → signOut(): this browser, every app of the domain
 // Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
 import type { AccountsConfig } from './config.ts';
 import type { CodePurpose } from './codes.ts';
 import { startSignIn, finishSignIn, passwordSignIn, startReset, finishReset } from './accounts.ts';
+import { offerPasskey, startPasskeySignIn, finishPasskeySignIn } from './passkeys.ts';
 import { openSession, sessionCookies, signOut } from './session.ts';
 
 import type { SignInStart, SignedIn, CodeSent } from './pageTypes.ts';
@@ -43,11 +46,11 @@ const json = (x: unknown, cookies: string[] = []): Response => {
   return res;
 };
 
+const ROUTES = ['/start', '/code', '/password', '/reset', '/reset/finish', '/passkey-start', '/passkey', '/signout'];
 /** Handles a sign-in request, or returns null when the path and method are none of its routes. */
 export async function signInApi(cfg: AccountsConfig, req: Request, o: SignInApiOptions): Promise<Response | null> {
   const path = o.path.replace(/\/+$/, '');
-  if (req.method.toUpperCase() !== 'POST' || !['/start', '/code', '/password', '/reset', '/reset/finish', '/signout'].includes(path))
-    return null;
+  if (req.method.toUpperCase() !== 'POST' || !ROUTES.includes(path)) return null;
   if (path === '/signout') return signOut(cfg.db, req, o.domain);
   let b = o.body;
   if (!b) {
@@ -74,11 +77,21 @@ export async function signInApi(cfg: AccountsConfig, req: Request, o: SignInApiO
     }
     case '/code': {
       const r = await finishSignIn(cfg, { email: b.email, code: b.code, password: b.password || undefined });
-      return json({ ok: true, created: r.created } satisfies SignedIn, await session(r.accountId));
+      const offer = !r.created && (await offerPasskey(cfg, req, r.accountId));
+      return json(
+        { ok: true, created: r.created, ...(offer ? { offerPasskey: true } : {}) } satisfies SignedIn,
+        await session(r.accountId),
+      );
     }
     case '/password': {
       const r = await passwordSignIn(cfg, { email: b.email, password: b.password, ip });
       return json({ ok: true, created: false } satisfies SignedIn, await session(r.accountId));
+    }
+    case '/passkey-start':
+      return json(await startPasskeySignIn(cfg, req, ip));
+    case '/passkey': {
+      const r = await finishPasskeySignIn(cfg, req, { response: b.response, ip });
+      return json({ ok: true, created: false, ...(r.email ? { email: r.email } : {}) } satisfies SignedIn, await session(r.accountId));
     }
     case '/reset': {
       const r = await startReset(cfg, { email: b.email, ip });

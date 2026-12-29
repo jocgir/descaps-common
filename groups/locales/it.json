@@ -72,5 +72,16 @@
   "account.imageTooBig": "Questa immagine è troppo pesante (al massimo {kb} KB)",
   "account.imageType": "Questa immagine non è in un formato accettato",
   "account.tooManyImages": "Un account ha al massimo {max} immagini. Rimuovine prima una.",
-  "account.imageNotFound": "Questa immagine non è nel tuo account"
+  "account.imageNotFound": "Questa immagine non è nel tuo account",
+  "account.passkeyUnavailable": "Le passkey non funzionano a questo indirizzo",
+  "account.passkeyRefused": "Questa passkey non è riconosciuta. Se è stata rimossa dal tuo account, accedi con il tuo indirizzo email.",
+  "account.passkeyExpired": "Questa richiesta è scaduta. Riprova.",
+  "account.tooManyPasskeyTries": "Troppi tentativi con una passkey. Riprova più tardi.",
+  "account.tooManyPasskeys": "Un account ha al massimo {max} passkey. Rimuovine prima una.",
+  "account.passkeyNotAdded": "Non è stato possibile aggiungere questa passkey. Riprova.",
+  "account.passkeyNameRequired": "Dai un nome a questa passkey",
+  "account.passkeyNotFound": "Questa passkey non è nel tuo account",
+  "mail.passkey.subject": "Una passkey è stata aggiunta al tuo account",
+  "mail.passkey.intro": "Una passkey (volto, impronta, chiave di sicurezza…) è stata appena aggiunta al tuo account da {app} ({host}). Permette di accedere a tutte le app di descaps.ca.",
+  "mail.passkey.outro": "Se non sei stato tu: apri «Il mio account», rimuovi questa passkey, cambia la password se ne hai una, poi disconnettiti da tutti i tuoi dispositivi."
 }
