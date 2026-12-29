@@ -1,6 +1,6 @@
 // The service worker of a descaps.ca app (Potluck, Pigeon, Popote): the app shell for an instant start and offline.
 // buildPwa (pwa/build.mjs) writes it to the app's dist/sw.js, after one line that sets PWA:
-//   { app, version, shell: ['/', '/app.js?v=…', …], offline: '/offline.html', fonts: ['fonts.googleapis.com', …] }
+//   { app, version, shell: ['/', '/app.js?v=…', …], hashes: { '/app.js?v=…': '…', … }, offline: '/offline', fonts: ['fonts.googleapis.com', …] }
 // The version comes from the build's content: a deploy that changes any shell file changes this file, so the browser
 // installs the new worker in the background; it waits until the page asks it to take over (the « new version » prompt).
 //
@@ -10,6 +10,7 @@
 const SHELL_CACHE = `${PWA.app}-shell-${PWA.version}`;
 const FONTS_CACHE = `${PWA.app}-fonts`;
 const SHELL = new Set(PWA.shell);
+const HASHES = PWA.hashes || {};
 const FONT_HOSTS = new Set(PWA.fonts || []);
 
 /** /api and everything under it: the app's data and the session. The worker leaves them alone. */
@@ -33,6 +34,23 @@ function cacheable(res) {
  *  asked for while a deploy spreads can come back as HTML. Kept, it would break the app for good. */
 const isWrongFile = (res, path) => !isPage(path) && /\btext\/html\b/i.test(res.headers.get('Content-Type') || '');
 
+/** The start of a content's SHA-256, as pwa/build.mjs writes it in PWA.hashes. */
+async function hashOf(res) {
+  const sum = await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer());
+  return [...new Uint8Array(sum, 0, 8)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Another version's file: Cloudflare Pages ignores « ?v=… », so while a deploy spreads an address can answer with the
+ *  previous version's content. Scripts and styles are compared with the build's. The page cannot be (an app's server may
+ *  write its language in it): it must load this version's files. */
+async function isOtherVersion(res, url) {
+  if (url === '/') {
+    const html = (await res.clone().text()).replace(/&amp;/g, '&');
+    return Object.keys(HASHES).some(u => !u.startsWith('/chunks/') && !html.includes(`"${u}"`));
+  }
+  return Object.hasOwn(HASHES, url) && (await hashOf(res)) !== HASHES[url];
+}
+
 /** The shell is fetched without cookies and around the HTTP cache: what is kept is never someone's. */
 const fresh = url => new Request(new URL(url, self.location.origin), { credentials: 'omit', cache: 'reload' });
 
@@ -44,7 +62,7 @@ self.addEventListener('install', e => {
         [...SHELL].map(async url => {
           // A file named by its content (a chunk, /app.js?v=…) that the previous version kept is the same file: no download.
           const kept = (url.startsWith('/chunks/') || /[?&]v=/.test(url)) && (await caches.match(url));
-          if (kept && !isWrongFile(kept, new URL(url, self.location.origin).pathname)) {
+          if (kept && !isWrongFile(kept, new URL(url, self.location.origin).pathname) && !(await isOtherVersion(kept, url))) {
             await cache.put(url, kept);
             return;
           }
@@ -52,6 +70,7 @@ self.addEventListener('install', e => {
           if (!cacheable(res)) throw new Error(`${url}: ${res.status}`);
           // The install fails, the current version stays, and the browser tries again at a next visit.
           if (isWrongFile(res, new URL(url, self.location.origin).pathname)) throw new Error(`${url}: a page instead of the file`);
+          if (await isOtherVersion(res, url)) throw new Error(`${url}: another version's file`);
           await cache.put(url, res);
         }),
       );
@@ -92,9 +111,10 @@ async function shellFile(req, key) {
   const hit = await cache.match(key);
   if (hit && !isWrongFile(hit, path)) return hit;
   let res = await fetch(req);
+  const wrong = async () => isWrongFile(res, path) || (await isOtherVersion(res, key));
   // The browser's own cache may hold the wrong answer too: ask again around it.
-  if (isWrongFile(res, path)) res = await fetch(fresh(key));
-  if (cacheable(res) && !isWrongFile(res, path)) await cache.put(key, res.clone());
+  if (await wrong()) res = await fetch(fresh(key));
+  if (cacheable(res) && !(await wrong())) await cache.put(key, res.clone());
   return res;
 }
 
