@@ -20,7 +20,7 @@ Les apps lisent et écrivent la même base (celle de Potluck, une base Cloudflar
 - `groups/manageApi.ts` : le gestionnaire de « Gérer le groupe » que chaque app monte ;
 - `groups/types.ts`, `groups/utils.ts` ; `groups/index.ts` exporte le code des groupes ;
 - `accounts/` : les comptes communs : sessions (`session.ts`), inscription, connexion, mots de passe et adresses (`accounts.ts`), ce que doit être un nouveau mot de passe (`passwordRules.ts`) et la vérification des mots de passe divulgués (`pwned.ts`), les images (`images.ts`), le gestionnaire de « Mon compte » (`api.ts`) et celui de la connexion (`signInApi.ts`), codes par courriel et leurs limites (`codes.ts`), appartenance par adresse confirmée et invitations (`membership.ts`), courriels des comptes (`mail.ts`), hachage et chiffrement (`crypto.ts`) ; leurs textes sont dans `groups/locales/` (`account.*`, `mail.*`) ;
-- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote, Panier, Pep, Pluriel (identifiant `ensemble`), Popcorn, Pissenlit), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur. `ui/appSwitcher.ts` (`descaps-common/ui/apps`) les met sur le logo de l'app : voir [Le sélecteur d'apps](#le-sélecteur-dapps) ;
+- `apps/` : les apps qui partagent la connexion (Potluck, Pigeon, Popote, Panier, Pep, Pluriel (identifiant `ensemble`), Popcorn, Pissenlit, Pochette), pour passer de l'une à l'autre : `descapsApps(lang, current)` donne le nom, l'adresse, l'icône SVG et la description d'une ligne de chacune (`apps/locales/<langue>.json`) ; on l'importe de `descaps-common/apps`, qui n'a pas de code serveur. `ui/appSwitcher.ts` (`descaps-common/ui/apps`) les met sur le logo de l'app : voir [Le sélecteur d'apps](#le-sélecteur-dapps) ;
 - `scripts/account-mail.mjs` : écrit le SQL qui enregistre la clé Resend de descaps, chiffrée ; `scripts/avatars-to-accounts.sql` : copie une fois les photos d'avatar de Potluck dans les images des comptes ;
 - `i18n/` : le seul moteur de langues des apps (plus bas) ; `index.ts` exporte le tout ;
 - `pwa/` et `ui/pwa.ts` : ce qui rend les apps installables (manifestes, service worker, la barre « nouvelle version »), et `scripts/pwa-icons.mjs` pour leurs icônes ; voir [Apps installables](#apps-installables) ;
@@ -243,7 +243,7 @@ Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de
 
 Aucun changement de Content-Security-Policy n'est nécessaire ; un `Permissions-Policy` ne doit pas couper `publickey-credentials-get` ni `publickey-credentials-create`. L'adresse de l'app doit être dans `PASSKEY_ORIGINS` ; ailleurs (pages.dev), les clés d'accès sont cachées. Une app qui bâtit une `AccountPageView` dans ses tests y ajoute `passkeys`, `passkeysHere` et `maxPasskeys`.
 
-Ensemble s'appelle maintenant Pluriel (pluriel.descaps.ca) dans le menu des apps ; son identifiant reste `ensemble`.
+Ensemble s'appelle maintenant Pluriel (pluriel.descaps.ca) dans le menu des apps ; son identifiant reste `ensemble`. Pochette s'ajoute au menu.
 
 ### Passer à 2.10.0
 

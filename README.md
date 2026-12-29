@@ -20,7 +20,7 @@ The apps read and write the same database (Potluck's, a Cloudflare D1 database).
 - `groups/manageApi.ts`: the « Manage the group » handler every app mounts;
 - `groups/types.ts`, `groups/utils.ts`; `groups/index.ts` exports the group code;
 - `accounts/`: the shared accounts: sessions (`session.ts`), sign-up, sign-in, passwords and addresses (`accounts.ts`), what a new password must be (`passwordRules.ts`) and the breached-password check (`pwned.ts`), images (`images.ts`), passkeys (`passkeys.ts`), the « My account » handler (`api.ts`) and the sign-in handler (`signInApi.ts`), emailed codes and their limits (`codes.ts`), membership by confirmed address and invitations (`membership.ts`), account emails (`mail.ts`), hashing and encryption (`crypto.ts`); their texts are in `groups/locales/` (`account.*`, `mail.*`);
-- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Panier, Pep, Pluriel (id `ensemble`), Popcorn, Pissenlit) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code. `ui/appSwitcher.ts` (`descaps-common/ui/apps`) puts them on the app's logo: see [The app switcher](#the-app-switcher);
+- `apps/`: the apps that share sign-in (Potluck, Pigeon, Popote, Panier, Pep, Pluriel (id `ensemble`), Popcorn, Pissenlit, Pochette) for an app switcher: `descapsApps(lang, current)` gives each one's name, address, inline SVG icon and one-line description (`apps/locales/<lang>.json`); import it from `descaps-common/apps`, which has no server code. `ui/appSwitcher.ts` (`descaps-common/ui/apps`) puts them on the app's logo: see [The app switcher](#the-app-switcher);
 - `scripts/account-mail.mjs`: prints the SQL that saves the descaps-wide Resend key, encrypted; `scripts/avatars-to-accounts.sql`: copies Potluck's photo avatars into the accounts' images, once;
 - `i18n/`: the one i18n runtime of the apps (below); `index.ts` exports everything;
 - `pwa/` and `ui/pwa.ts`: what makes the apps installable (manifests, service worker, the « new version » bar), and `scripts/pwa-icons.mjs` for their icons; see [Installable apps](#installable-apps);
@@ -243,7 +243,7 @@ Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `t
 
 No Content-Security-Policy change is needed; a `Permissions-Policy` must not turn off `publickey-credentials-get` or `publickey-credentials-create`. The app's address must be in `PASSKEY_ORIGINS`; elsewhere (pages.dev), passkeys are hidden. An app that builds an `AccountPageView` in its tests adds `passkeys`, `passkeysHere` and `maxPasskeys`.
 
-Ensemble is now called Pluriel (pluriel.descaps.ca) in the app menu; its id is still `ensemble`.
+Ensemble is now called Pluriel (pluriel.descaps.ca) in the app menu; its id is still `ensemble`. Pochette joins the menu.
 
 ### Upgrading to 2.10.0
 
