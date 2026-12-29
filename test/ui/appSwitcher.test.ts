@@ -28,6 +28,7 @@ test('the logo is a menu button; the menu has the app’s home, then the other a
     ['as-item', 'https://pep.descaps.ca/', 'Pep'],
     ['as-item', 'https://ensemble.descaps.ca/', 'Ensemble'],
     ['as-item', 'https://popcorn.descaps.ca/', 'Popcorn'],
+    ['as-item', 'https://pissenlit.descaps.ca/', 'Pissenlit'],
   ]);
   assert.match(html, /aria-current="page"><svg/);
   assert.match(html, /<small>Accueil<\/small>/);
@@ -47,5 +48,5 @@ test('an app outside the list gives its name and icon; its menu lists every app 
   assert.match(html, /aria-label="Pigment · Changer d’app"/);
   assert.match(html, new RegExp(`href="#" aria-current="page">${icon}<span class="as-text"><b>Pigment</b><small>Accueil</small>`));
   const names = [...html.matchAll(/class="as-item" href="[^"]+">.*?<b>([^<]+)<\/b>/g)].map(m => m[1]);
-  assert.deepEqual(names, ['Potluck', 'Pigeon', 'Popote', 'Panier', 'Pep', 'Ensemble', 'Popcorn']);
+  assert.deepEqual(names, ['Potluck', 'Pigeon', 'Popote', 'Panier', 'Pep', 'Ensemble', 'Popcorn', 'Pissenlit']);
 });
