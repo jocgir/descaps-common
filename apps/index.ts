@@ -15,7 +15,7 @@ import ko from './locales/ko.json' with { type: 'json' };
 import hi from './locales/hi.json' with { type: 'json' };
 import ht from './locales/ht.json' with { type: 'json' };
 
-export const APP_IDS = ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit', 'pochette'] as const;
+export const APP_IDS = ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit', 'pochette', 'patente'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 /** The one-line descriptions, one catalog per language (keys: the app ids). */
@@ -60,6 +60,10 @@ const ICONS: Record<AppId, string> = {
   pochette: svg(
     '<path d="M5 9h14l1 12H4zM9 9V7a3 3 0 0 1 6 0v2"/><path d="M12 15c-1.5-2.5-4-2-4-.5s2.5 1.5 4 .5c1.5 1 4 1 4-.5s-2.5-2-4 .5"/>',
   ),
+  // A house and the key that winds it up.
+  patente: svg(
+    '<path d="M2 12l7-7 7 7v8H2zM6 14l2.5 2.5L12.5 12"/><path d="M16 15h2c1-3.5 4-3.5 4-1.5S20 15 18 15c2 0 4 0 4 1.5s-3 2-4-1.5"/>',
+  ),
 };
 
 /** Popote's name and address follow the language: Popote (popote.descaps.ca) in French, Pie (pie.descaps.ca) elsewhere.
@@ -74,6 +78,7 @@ const NAMES: Record<AppId, (lang: Lang) => { name: string; host: string }> = {
   popcorn: () => ({ name: 'Popcorn', host: 'popcorn.descaps.ca' }),
   pissenlit: () => ({ name: 'Pissenlit', host: 'pissenlit.descaps.ca' }),
   pochette: () => ({ name: 'Pochette', host: 'pochette.descaps.ca' }),
+  patente: () => ({ name: 'Patente', host: 'patente.descaps.ca' }),
 };
 
 /** One app in a language. */

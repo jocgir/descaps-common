@@ -19,6 +19,7 @@ export const PASSKEY_ORIGINS: readonly string[] = [
   'https://popcorn.descaps.ca',
   'https://pissenlit.descaps.ca',
   'https://pochette.descaps.ca',
+  'https://patente.descaps.ca',
 ];
 
 export interface PasskeySite {
