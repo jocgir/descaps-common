@@ -83,5 +83,10 @@
   "account.passkeyNotFound": "Dieser Passkey gehört nicht zu deinem Konto",
   "mail.passkey.subject": "Deinem Konto wurde ein Passkey hinzugefügt",
   "mail.passkey.intro": "Deinem Konto wurde gerade über {app} ({host}) ein Passkey (Gesicht, Fingerabdruck, Sicherheitsschlüssel…) hinzugefügt. Damit kann man sich in allen Apps von descaps.ca anmelden.",
-  "mail.passkey.outro": "Falls du das nicht warst: Öffne „Mein Konto“, entferne diesen Passkey und melde dich auf allen Geräten ab. Melde dich wieder an, ändere dein Passwort, falls du eines hast, und prüfe, dass keine unbekannte Adresse und kein unbekannter Passkey übrig ist."
+  "mail.passkey.outro": "Falls du das nicht warst: Öffne „Mein Konto“, entferne diesen Passkey und melde dich auf allen Geräten ab. Melde dich wieder an, ändere dein Passwort, falls du eines hast, und prüfe, dass keine unbekannte Adresse und kein unbekannter Passkey übrig ist.",
+  "mail.address.subject": "Eine Adresse deines Kontos hat sich geändert",
+  "mail.address.added": "Die Adresse {email} wurde gerade über {app} ({host}) zu deinem Konto hinzugefügt. Man kann sich damit anmelden.",
+  "mail.address.removed": "Die Adresse {email} wurde gerade über {app} ({host}) aus deinem Konto entfernt. Man kann sich nicht mehr damit anmelden.",
+  "mail.address.primary": "Die Adresse {email} ist jetzt die Hauptadresse deines Kontos. Geändert wurde das über {app} ({host}).",
+  "mail.address.outro": "Falls du das nicht warst: Melde dich sofort mit einer Adresse an, die noch dir gehört, und öffne „Mein Konto“. Entferne unbekannte Adressen und Passkeys und melde dich dann auf allen Geräten ab. Melde dich wieder an und ändere dein Passwort, falls du eines hast."
 }

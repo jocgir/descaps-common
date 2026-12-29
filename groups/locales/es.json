@@ -83,5 +83,10 @@
   "account.passkeyNotFound": "Esta llave de acceso no está en tu cuenta",
   "mail.passkey.subject": "Se añadió una llave de acceso a tu cuenta",
   "mail.passkey.intro": "Se acaba de añadir una llave de acceso (rostro, huella, llave de seguridad…) a tu cuenta desde {app} ({host}). Permite iniciar sesión en todas las aplicaciones de descaps.ca.",
-  "mail.passkey.outro": "Si no fuiste tú: abre «Mi cuenta», quita esta llave de acceso y cierra la sesión en todos tus dispositivos. Vuelve a iniciar sesión, cambia tu contraseña si tienes una y comprueba que no quede ninguna dirección ni llave de acceso desconocida."
+  "mail.passkey.outro": "Si no fuiste tú: abre «Mi cuenta», quita esta llave de acceso y cierra la sesión en todos tus dispositivos. Vuelve a iniciar sesión, cambia tu contraseña si tienes una y comprueba que no quede ninguna dirección ni llave de acceso desconocida.",
+  "mail.address.subject": "Una dirección de tu cuenta ha cambiado",
+  "mail.address.added": "La dirección {email} se acaba de añadir a tu cuenta desde {app} ({host}). Permite iniciar sesión.",
+  "mail.address.removed": "La dirección {email} se acaba de quitar de tu cuenta desde {app} ({host}). Ya no permite iniciar sesión.",
+  "mail.address.primary": "La dirección {email} es ahora la dirección principal de tu cuenta. El cambio se hizo desde {app} ({host}).",
+  "mail.address.outro": "Si no fuiste tú: inicia sesión enseguida con una dirección que siga siendo tuya y abre «Mi cuenta». Quita las direcciones y llaves de acceso desconocidas y cierra la sesión en todos tus dispositivos. Vuelve a iniciar sesión y cambia tu contraseña si tienes una."
 }

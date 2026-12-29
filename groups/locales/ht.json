@@ -83,5 +83,10 @@
   "account.passkeyNotFound": "Kle aksè sa a pa sou kont ou",
   "mail.passkey.subject": "Yo ajoute yon kle aksè sou kont ou",
   "mail.passkey.intro": "Yo fenk ajoute yon kle aksè (figi, anprent dwèt, kle sekirite…) sou kont ou depi {app} ({host}). Li pèmèt konekte nan tout aplikasyon descaps.ca yo.",
-  "mail.passkey.outro": "Si se pa ou menm: louvri « Kont mwen », retire kle aksè sa a, epi dekonekte sou tout aparèy ou yo. Konekte ankò, chanje modpas ou si ou genyen youn, epi verifye pa gen okenn adrès ni kle aksè ou pa rekonèt ki rete."
+  "mail.passkey.outro": "Si se pa ou menm: louvri « Kont mwen », retire kle aksè sa a, epi dekonekte sou tout aparèy ou yo. Konekte ankò, chanje modpas ou si ou genyen youn, epi verifye pa gen okenn adrès ni kle aksè ou pa rekonèt ki rete.",
+  "mail.address.subject": "Yon adrès sou kont ou chanje",
+  "mail.address.added": "Adrès {email} fèk ajoute sou kont ou depi {app} ({host}). Li pèmèt konekte.",
+  "mail.address.removed": "Adrès {email} fèk retire sou kont ou depi {app} ({host}). Li pa pèmèt konekte ankò.",
+  "mail.address.primary": "Adrès {email} se adrès prensipal kont ou kounye a. Chanjman an fèt depi {app} ({host}).",
+  "mail.address.outro": "Si se pa ou menm: konekte touswit ak yon adrès ki toujou pou ou, epi louvri « Kont mwen ». Retire adrès ak kle aksè ou pa rekonèt, epi dekonekte sou tout aparèy ou yo. Konekte ankò epi chanje modpas ou si ou genyen youn."
 }

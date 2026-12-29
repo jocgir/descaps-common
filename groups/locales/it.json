@@ -83,5 +83,10 @@
   "account.passkeyNotFound": "Questa passkey non è nel tuo account",
   "mail.passkey.subject": "Una passkey è stata aggiunta al tuo account",
   "mail.passkey.intro": "Una passkey (volto, impronta, chiave di sicurezza…) è stata appena aggiunta al tuo account da {app} ({host}). Permette di accedere a tutte le app di descaps.ca.",
-  "mail.passkey.outro": "Se non sei stato tu: apri «Il mio account», rimuovi questa passkey, poi disconnettiti da tutti i tuoi dispositivi. Accedi di nuovo, cambia la password se ne hai una e controlla che non resti nessun indirizzo o passkey sconosciuti."
+  "mail.passkey.outro": "Se non sei stato tu: apri «Il mio account», rimuovi questa passkey, poi disconnettiti da tutti i tuoi dispositivi. Accedi di nuovo, cambia la password se ne hai una e controlla che non resti nessun indirizzo o passkey sconosciuti.",
+  "mail.address.subject": "Un indirizzo del tuo account è cambiato",
+  "mail.address.added": "L'indirizzo {email} è appena stato aggiunto al tuo account da {app} ({host}). Permette di accedere.",
+  "mail.address.removed": "L'indirizzo {email} è appena stato rimosso dal tuo account da {app} ({host}). Non permette più di accedere.",
+  "mail.address.primary": "L'indirizzo {email} è ora l'indirizzo principale del tuo account. La modifica è stata fatta da {app} ({host}).",
+  "mail.address.outro": "Se non sei stato tu: accedi subito con un indirizzo che è ancora tuo e apri «Il mio account». Rimuovi gli indirizzi e le passkey sconosciuti, poi disconnettiti da tutti i tuoi dispositivi. Accedi di nuovo e cambia la password se ne hai una."
 }

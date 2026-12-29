@@ -83,5 +83,10 @@
   "account.passkeyNotFound": "This passkey is not on your account",
   "mail.passkey.subject": "A passkey was added to your account",
   "mail.passkey.intro": "A passkey (face, fingerprint, security key…) was just added to your account from {app} ({host}). It signs in to every descaps.ca app.",
-  "mail.passkey.outro": "If this was not you: open “My account”, remove this passkey, then sign out of all your devices. Sign in again, change your password if you have one, and check that no unknown address or passkey is left."
+  "mail.passkey.outro": "If this was not you: open “My account”, remove this passkey, then sign out of all your devices. Sign in again, change your password if you have one, and check that no unknown address or passkey is left.",
+  "mail.address.subject": "An address on your account has changed",
+  "mail.address.added": "The address {email} was just added to your account from {app} ({host}). It can be used to sign in.",
+  "mail.address.removed": "The address {email} was just removed from your account from {app} ({host}). It can no longer be used to sign in.",
+  "mail.address.primary": "The address {email} is now your account's primary address. The change was made from {app} ({host}).",
+  "mail.address.outro": "If this was not you: sign in right away with an address that is still yours and open “My account”. Remove any unknown address or passkey, then sign out of all your devices. Sign in again and change your password if you have one."
 }

@@ -105,6 +105,7 @@
   "signin.resend": "コードを再送信",
   "signin.resent": "新しいコードを送信しました",
   "signin.resetSent": "{email} にパスワード付きのアカウントがあれば、新しいパスワードを設定するコードを送信しました。",
+  "signin.resetPasskeys": "パスキーがある場合は削除されます。その後、新しく追加できます。",
   "signin.newPassword": "新しいパスワード",
   "signin.resetSubmit": "パスワードを保存",
   "signin.resetDone": "パスワードを変更しました。新しいパスワードでログインしてください。",

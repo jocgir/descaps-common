@@ -6,7 +6,7 @@
 // Routes, relative to the mount point (bodies are JSON; every answer but an image is the page's view, AccountPageView):
 //   GET  ''                   the view
 //   POST /emails              { email }        a code is sent to a new address ({ devCode } locally, without a key)
-//   POST /emails/confirm      { email, code }
+//   POST /emails/confirm      { email, code }  these three: an email tells the account's addresses of before
 //   POST /emails/primary      { email }
 //   POST /emails/remove       { email }
 //   POST /password            { current?, password }   the account's other sessions end
@@ -23,7 +23,7 @@
 //   POST /passkeys/offered                     the sign-in form offered a passkey: not again ({ ok })
 //   POST /signout-everywhere                   every session of the account ends, this one too; its passkeys stay
 // Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
-import { refuse, Refusal } from '../groups/utils.ts';
+import { normEmail, refuse, Refusal } from '../groups/utils.ts';
 import { setAccountLang } from '../groups/account.ts';
 import { isLang, pickLang, type Lang } from '../i18n/index.ts';
 import { descapsApp, type AppId } from '../apps/index.ts';
@@ -36,11 +36,11 @@ import { needsEmail } from './membership.ts';
 import { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
 import { MAX_IMAGES, accountImages, addImage, chooseAppImage, removeImage, serveImage, setDefaultImage } from './images.ts';
 import { sendAccountMail, type Mail } from './mail.ts';
+import { addressMail, canBeTold, changeLimit, noticeAudience, type AddressChange, type Told } from './notices.ts';
 import {
   MAX_PASSKEYS,
   accountPasskeys,
   finishAddPasskey,
-  passkeyAudience,
   passkeyMail,
   passkeyOffered,
   passkeySite,
@@ -65,7 +65,7 @@ export interface AccountApiOptions {
   imageBase: string;
   /** Emails a code in the app's own frame, in the person's language; { devCode } when it was only simulated. */
   sendCode: (purpose: CodePurpose, to: string, code: string) => Promise<{ devCode?: string }>;
-  /** Emails a notice (a passkey was added) in the app's own frame. Default: the plain text, under the app's name. */
+  /** Emails a notice (a passkey was added, an address changed) in the app's own frame. Default: the plain text, under the app's name. */
   sendNotice?: (to: string, mail: Mail) => Promise<unknown>;
   /** The request's IP address, for the codes' limits (default: cf-connecting-ip). */
   ip?: string | null;
@@ -106,28 +106,67 @@ export async function accountPageView(
   };
 }
 
-/** Tells the account's confirmed addresses, as they are now, that a passkey was added. The daily limits were checked before
- *  it was (finishAddPasskey); an email that still fails is only logged, unless the day's ran out in the meantime (codes sent
- *  at the same moment) before anybody was told: the passkey is then taken back. */
-async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: string, id: string, o: AccountApiOptions): Promise<void> {
+/** Emails a notice to each, in the account's language. One that fails is only logged. Returns how many went out, and the
+ *  refusal if the day's emails ran out in the meantime. */
+async function tell(
+  cfg: AccountsConfig,
+  req: Request,
+  o: AccountApiOptions,
+  to: readonly Told[],
+  write: (p: { app: string; host: string }, lang: Lang) => Mail,
+): Promise<{ told: number; ranOut: unknown }> {
   let told = 0,
     ranOut: unknown = null;
-  for (const { email, lang: chosen } of await passkeyAudience(cfg.db, accountId)) {
+  for (const { email, lang: chosen } of to) {
     const lang = isLang(chosen) ? chosen : pickLang(req),
       app = descapsApp(o.app, lang).name,
-      mail = passkeyMail({ app, host: new URL(req.url).host }, lang);
+      mail = write({ app, host: new URL(req.url).host }, lang);
     try {
       await (o.sendNotice ? o.sendNotice(email, mail) : sendAccountMail(cfg, email, mail, app));
       told++;
     } catch (e) {
-      console.log('Passkey notice not sent:', (e as Error).message);
+      console.log('Notice not sent:', (e as Error).message);
       if (e instanceof Refusal && e.key === 'account.tooManyMailsToday') ranOut = e;
     }
   }
+  return { told, ranOut };
+}
+/** Tells of an added passkey. The daily limits were checked before it was (finishAddPasskey); if the day's emails ran out
+ *  in the meantime (codes sent at the same moment) before anybody was told, the passkey is taken back. */
+async function tellPasskeyAdded(cfg: AccountsConfig, req: Request, accountId: string, id: string, o: AccountApiOptions): Promise<void> {
+  const { told, ranOut } = await tell(cfg, req, o, await noticeAudience(cfg.db, accountId), passkeyMail);
   if (ranOut && !told) {
     await removePasskey(cfg.db, accountId, id);
     throw ranOut;
   }
+}
+/** Makes a change of address, then tells those who were told of the account before it: a new address cannot be the only one
+ *  to know, and a removed one learns that it was. */
+async function changeAddress(
+  cfg: AccountsConfig,
+  req: Request,
+  o: AccountApiOptions,
+  accountId: string,
+  what: AddressChange,
+  raw: unknown,
+  change: () => Promise<void>,
+): Promise<void> {
+  const email = normEmail(raw),
+    to = await noticeAudience(cfg.db, accountId);
+  await change();
+  if (what === 'primary' && to[0]?.email === email) return; // it was already
+  if (what === 'removed' && to.length && !to.some(x => x.email === email)) to.push({ email, lang: to[0].lang });
+  if (what !== 'added') {
+    // An added address was counted with the change itself (finishAddEmail).
+    try {
+      await canBeTold(cfg, to.length, changeLimit(accountId), true);
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      console.log('Change of address not told:', e.message);
+      return;
+    }
+  }
+  await tell(cfg, req, o, to, (p, lang) => addressMail(what, { ...p, email }, lang));
 }
 
 /** Handles a request of « My account », or returns null when the path and method are none of its routes. */
@@ -191,13 +230,13 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
       return view(devCode ? { devCode } : {});
     }
     case '/emails/confirm':
-      await finishAddEmail(cfg, a.id, { email: b.email, code: b.code });
+      await changeAddress(cfg, req, o, a.id, 'added', b.email, () => finishAddEmail(cfg, a.id, { email: b.email, code: b.code }));
       break;
     case '/emails/primary':
-      await makePrimary(cfg.db, a.id, b.email);
+      await changeAddress(cfg, req, o, a.id, 'primary', b.email, () => makePrimary(cfg.db, a.id, b.email));
       break;
     case '/emails/remove':
-      await removeEmail(cfg.db, a.id, b.email);
+      await changeAddress(cfg, req, o, a.id, 'removed', b.email, () => removeEmail(cfg.db, a.id, b.email));
       break;
     case '/password':
       await setPassword(cfg, a.id, { current: b.current, password: b.password }, a.hash);
