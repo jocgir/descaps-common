@@ -435,7 +435,7 @@ test('account emails: one descaps-wide key, encrypted in the database; simulated
   );
 });
 
-test('migrations 0002 and 0003 on a 1.2.0 database: accounts, addresses and sessions keep working', async () => {
+test('migrations 0002, 0003 and 0004 on a 1.2.0 database: accounts, addresses and sessions keep working', async () => {
   const raw = new DatabaseSync(':memory:');
   raw.exec(`CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, created TEXT NOT NULL, lang TEXT);
     CREATE TABLE sessions (hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created TEXT NOT NULL, seen TEXT NOT NULL, agent TEXT);
@@ -458,6 +458,7 @@ test('migrations 0002 and 0003 on a 1.2.0 database: accounts, addresses and sess
     [{ pw_hash: null }, { pw_hash: null }],
   );
   raw.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/accounts\.test\.ts$/, 'migrations/0003-account-center.sql'), 'utf8'));
+  raw.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/accounts\.test\.ts$/, 'migrations/0004-passkeys.sql'), 'utf8'));
   assert.deepEqual(
     raw
       .prepare('SELECT pw_ver, image_id FROM accounts')
@@ -470,7 +471,16 @@ test('migrations 0002 and 0003 on a 1.2.0 database: accounts, addresses and sess
   );
   // The same result as schema.sql for a new database: the identity tables have the same columns.
   const fresh = memoryD1();
-  for (const t of ['accounts', 'account_emails', 'account_codes', 'descaps_settings', 'account_images', 'account_app_images'])
+  for (const t of [
+    'accounts',
+    'account_emails',
+    'account_codes',
+    'descaps_settings',
+    'account_images',
+    'account_app_images',
+    'account_passkeys',
+    'passkey_challenges',
+  ])
     assert.deepEqual(
       raw
         .prepare(`SELECT name FROM pragma_table_info('${t}') ORDER BY name`)

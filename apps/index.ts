@@ -15,7 +15,7 @@ import ko from './locales/ko.json' with { type: 'json' };
 import hi from './locales/hi.json' with { type: 'json' };
 import ht from './locales/ht.json' with { type: 'json' };
 
-export const APP_IDS = ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit'] as const;
+export const APP_IDS = ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit', 'pochette'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 /** The one-line descriptions, one catalog per language (keys: the app ids). */
@@ -56,18 +56,24 @@ const ICONS: Record<AppId, string> = {
   ),
   // A dandelion's seed.
   pissenlit: svg('<path d="M12 21v-9M12 12 5 7M12 12 8.5 4.5M12 12V3.5M12 12l3.5-7.5M12 12l7-5M11 21h2"/>'),
+  // A gift bag with its bow.
+  pochette: svg(
+    '<path d="M5 9h14l1 12H4zM9 9V7a3 3 0 0 1 6 0v2"/><path d="M12 15c-1.5-2.5-4-2-4-.5s2.5 1.5 4 .5c1.5 1 4 1 4-.5s-2.5-2-4 .5"/>',
+  ),
 };
 
-/** Popote's name and address follow the language: Popote (popote.descaps.ca) in French, Pie (pie.descaps.ca) elsewhere. */
+/** Popote's name and address follow the language: Popote (popote.descaps.ca) in French, Pie (pie.descaps.ca) elsewhere.
+ *  Pluriel was called Ensemble, and keeps that id: the accounts' images are saved under it. */
 const NAMES: Record<AppId, (lang: Lang) => { name: string; host: string }> = {
   potluck: () => ({ name: 'Potluck', host: 'potluck.descaps.ca' }),
   pigeon: () => ({ name: 'Pigeon', host: 'pigeon.descaps.ca' }),
   popote: lang => (lang === 'fr' ? { name: 'Popote', host: 'popote.descaps.ca' } : { name: 'Pie', host: 'pie.descaps.ca' }),
   panier: () => ({ name: 'Panier', host: 'panier.descaps.ca' }),
   pep: () => ({ name: 'Pep', host: 'pep.descaps.ca' }),
-  ensemble: () => ({ name: 'Ensemble', host: 'ensemble.descaps.ca' }),
+  ensemble: () => ({ name: 'Pluriel', host: 'pluriel.descaps.ca' }),
   popcorn: () => ({ name: 'Popcorn', host: 'popcorn.descaps.ca' }),
   pissenlit: () => ({ name: 'Pissenlit', host: 'pissenlit.descaps.ca' }),
+  pochette: () => ({ name: 'Pochette', host: 'pochette.descaps.ca' }),
 };
 
 /** One app in a language. */

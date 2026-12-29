@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   pw_salt TEXT,                        -- its salt, 16 random bytes (hex), one per account
   pw_iter INTEGER,                     -- its iteration count
   pw_ver INTEGER,                      -- how it was hashed: NULL/0 = the password itself, 1 = peppered (HMAC first)
-  image_id TEXT                        -- the default image (account_images.id), NULL = none
+  image_id TEXT,                       -- the default image (account_images.id), NULL = none
+  passkey_asked TEXT                   -- when a passkey was offered after a sign-in by code (once); NULL = never
 );
 
 -- An account's confirmed addresses (only confirmed ones: an address waiting for its code is an account_codes row).
@@ -60,6 +61,28 @@ CREATE TABLE IF NOT EXISTS account_codes (
   PRIMARY KEY (email, purpose)
 );
 CREATE INDEX IF NOT EXISTS account_codes_account ON account_codes(account_id);
+
+-- An account's passkeys (10 at most): what a device or a password manager signs in with. Only the public key is here.
+-- They are the account's, so they go with it. Every app of descaps.ca accepts them (rp.id descaps.ca).
+CREATE TABLE IF NOT EXISTS account_passkeys (
+  id TEXT PRIMARY KEY,                 -- the credential's id (base64url)
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,                  -- what the person calls it
+  public_key TEXT NOT NULL,            -- COSE key (base64url)
+  counter INTEGER NOT NULL DEFAULT 0,  -- the last signature counter; a synced passkey always says 0
+  transports TEXT,                     -- how the browser reaches it, comma-separated (internal, hybrid, usb…)
+  created TEXT NOT NULL,
+  used TEXT                            -- the last sign-in with it; NULL = none yet
+);
+CREATE INDEX IF NOT EXISTS account_passkeys_account ON account_passkeys(account_id);
+-- The challenges of passkeys being added or used: random, for one purpose (signin, add), used up by the first answer.
+CREATE TABLE IF NOT EXISTS passkey_challenges (
+  hash TEXT PRIMARY KEY,               -- SHA-256 of the challenge
+  purpose TEXT NOT NULL,
+  account_id TEXT,                     -- the account adding a passkey; NULL to sign in
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS passkey_challenges_expires ON passkey_challenges(expires);
 
 -- An account's images (6 at most): a square picture of the person, 256 px, WebP (JPEG where the browser cannot
 -- encode WebP), as a data: URL. The id is random and never reused, so it is also the image's cache version.

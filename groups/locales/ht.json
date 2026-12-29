@@ -72,5 +72,16 @@
   "account.imageTooBig": "Imaj sa a twò lou (pi plis {kb} Ko)",
   "account.imageType": "Imaj sa a pa nan yon fòma nou aksepte",
   "account.tooManyImages": "Yon kont gen pi plis {max} imaj. Retire youn anvan.",
-  "account.imageNotFound": "Imaj sa a pa sou kont ou"
+  "account.imageNotFound": "Imaj sa a pa sou kont ou",
+  "account.passkeyUnavailable": "Kle aksè yo pa mache nan adrès sa a",
+  "account.passkeyRefused": "Nou pa rekonèt kle aksè sa a. Si yo te retire l sou kont ou, konekte ak adrès imèl ou.",
+  "account.passkeyExpired": "Demann sa a ekspire. Eseye ankò.",
+  "account.tooManyPasskeyTries": "Twòp esè ak yon kle aksè. Eseye ankò pita.",
+  "account.tooManyPasskeys": "Yon kont gen pi plis {max} kle aksè. Retire youn anvan.",
+  "account.passkeyNotAdded": "Nou pa t kapab ajoute kle aksè sa a. Eseye ankò.",
+  "account.passkeyNameRequired": "Bay kle aksè sa a yon non",
+  "account.passkeyNotFound": "Kle aksè sa a pa sou kont ou",
+  "mail.passkey.subject": "Yo ajoute yon kle aksè sou kont ou",
+  "mail.passkey.intro": "Yo fenk ajoute yon kle aksè (figi, anprent dwèt, kle sekirite…) sou kont ou depi {app} ({host}). Li pèmèt konekte nan tout aplikasyon descaps.ca yo.",
+  "mail.passkey.outro": "Si se pa ou menm: louvri « Kont mwen », retire kle aksè sa a, epi dekonekte sou tout aparèy ou yo. Konekte ankò, chanje modpas ou si ou genyen youn, epi verifye pa gen okenn adrès ni kle aksè ou pa rekonèt ki rete."
 }

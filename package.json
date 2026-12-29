@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: accounts, sessions, groups, their members, couples and families.",
@@ -93,6 +93,8 @@
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "country-flag-icons": "^1.6.20",
     "intl-messageformat": "^13.0.0"
   }

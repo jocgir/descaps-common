@@ -1,17 +1,29 @@
 // Signing in and up, the same form in every app of descaps.ca, drawn in the app's own look (its classes): an address;
 // its password, or a 6-digit code (a new address: the code creates the account, with an optional password, under the
 // strength hint); « Forgot password » (a reset code and a new password); « Use another address »; « Resend the code ».
+// Where the browser can, a passkey signs in without an address: from the address field's suggestions, or its own button.
+// After a sign-in by code, one is offered, once per account.
 // The steps are signInFlow.ts's: each visit starts at the address (the last one prefilled, editable), a redraw (a
 // change of language) keeps the step, signing in forgets the address. The fields carry the autocomplete tokens
 // password managers need (username, current-password, new-password, one-time-code). Locally, without a mail
 // key, the code the server gives back is shown.
 import type { LangChoice, Params } from '../i18n/index.ts';
-import type { SignedIn } from '../accounts/pageTypes.ts';
+import type { PasskeyCreation, SignedIn } from '../accounts/pageTypes.ts';
 import { PASSWORD_MIN, PASSWORD_MAX } from '../accounts/passwordRules.ts';
 import { accountText, loadAccountTexts, type AccountTextKey } from './accountText.ts';
 import { bindPasswordHint } from './passwordHint.ts';
 import { addAccountStyles } from './accountStyles.ts';
 import { SignInFlow, type SignInRoutes, type SignInRequest } from './signInFlow.ts';
+import {
+  type PasskeyError,
+  askPasskey,
+  deviceMakesPasskeys,
+  deviceName,
+  makePasskey,
+  passkeyAutofillWorks,
+  passkeysWork,
+  stopAsking,
+} from './passkey.ts';
 import type { AccountPageClasses } from './accountPage.ts';
 
 export { SignInFlow, CODE_MS, DEFAULT_SIGN_IN_ROUTES, type SignInStep, type SignInRoutes } from './signInFlow.ts';
@@ -22,6 +34,9 @@ export interface SignInOptions {
   api: string;
   /** The app's routes when they differ from signInApi's (relative to `api`, or absolute when they start with '/'). */
   routes?: Partial<SignInRoutes>;
+  /** Where the app's « My account » API is (accountApi mounted there), e.g. '/api/account': a passkey is then offered,
+   *  once per account, after a sign-in by code. Without it, none is offered. */
+  account?: string;
   /** The page's language. */
   lang: LangChoice;
   /** The app's classes, for its look (the same as « My account »'s). */
@@ -48,6 +63,8 @@ export interface SignInOptions {
 }
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+/** A passkey request in the address field is made again before its challenge expires (10 minutes on the server). */
+const AUTOFILL_MS = 9 * 60000;
 const flows = new Map<string, SignInFlow>();
 
 async function defaultRequest<T>(method: 'POST', url: string, body: unknown): Promise<T> {
@@ -98,6 +115,9 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
   if (!flow.email && o.email) flow.email = o.email.trim().toLowerCase();
   flow.visit(resume);
   let unbind: (() => void) | null = null;
+  const request = o.request ?? defaultRequest;
+  /** Taken away: nothing more is drawn. */
+  let gone = false;
 
   const status = (text: string): void => {
     if (o.notify) o.notify(text);
@@ -140,7 +160,7 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
         field(
           'si-email',
           T('signin.email'),
-          `<input id="si-email" name="email" ${cls('', c.input)} type="email" autocomplete="username" maxlength="200" required value="${esc(flow.email)}">`,
+          `<input id="si-email" name="email" ${cls('', c.input)} type="email" autocomplete="username webauthn" maxlength="200" required value="${esc(flow.email)}">`,
         );
     } else if (s.kind === 'password') {
       submit = 'signin.submit';
@@ -171,7 +191,9 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     }
     const links =
       s.kind === 'email'
-        ? ''
+        ? passkeysWork()
+          ? `<p class="si-links"><button type="button" ${cls('si-passkey', c.secondary)} data-si="passkey">${T('signin.passkey')}</button></p>`
+          : ''
         : `<p class="si-links">${s.kind === 'password' ? link('forgot', 'signin.forgot') : ''}${s.kind === 'code' ? link('resend', 'signin.resend') : ''}${link('other', 'signin.other')}</p>`;
     el.innerHTML = `<form class="si ap" novalidate data-step="${s.kind}">
       ${o.title === false ? '' : `<${h} ${cls('', h === 'h1' ? c.title : c.heading)}>${T(s.kind === 'reset' ? 'signin.resetTitle' : 'signin.title')}</${h}>`}
@@ -182,6 +204,108 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     const nw = el.querySelector<HTMLInputElement>('#si-new');
     if (nw) unbind = bindPasswordHint(nw, { lang: o.lang, emails: () => [flow.email] });
     el.querySelector<HTMLInputElement>('#si-email, #si-pw, #si-code')?.focus();
+    void suggestPasskeys();
+  }
+
+  // ---------- passkeys ----------
+
+  let suggesting = 0;
+  let again: ReturnType<typeof setTimeout> | undefined;
+  /** Stops offering passkeys in the address field. */
+  function stopSuggesting(): void {
+    clearTimeout(again);
+    if (suggesting) stopAsking();
+    suggesting = 0;
+  }
+  /** At the address step, the browser offers its passkeys in the field, until one is chosen or the step changes. */
+  async function suggestPasskeys(): Promise<void> {
+    stopSuggesting();
+    if (flow.step.kind !== 'email' || gone) return;
+    const mine = (suggesting = Date.now() + Math.random());
+    try {
+      if (!(await passkeyAutofillWorks()) || mine !== suggesting) return;
+      const options = await flow.passkeyRequest();
+      if (mine !== suggesting) return;
+      again = setTimeout(() => {
+        // A page left in the background asks again once it is seen.
+        const doc = el.ownerDocument;
+        if (!doc.hidden) void suggestPasskeys();
+        else doc.addEventListener('visibilitychange', () => mine === suggesting && void suggestPasskeys(), { once: true });
+      }, AUTOFILL_MS);
+      const response = await askPasskey(options, true);
+      if (mine !== suggesting) return;
+      suggesting = 0;
+      clearTimeout(again);
+      await act(el.querySelector<HTMLButtonElement>('button[type=submit]'), () => usePasskey(response));
+    } catch {
+      // Given up, replaced by another request, or not possible here: the form works without it.
+      if (mine === suggesting) suggesting = 0;
+    }
+  }
+  async function usePasskey(response: unknown): Promise<void> {
+    let r: SignedIn;
+    try {
+      r = await flow.passkey(response);
+    } catch (e) {
+      void suggestPasskeys();
+      throw e;
+    }
+    await signedIn(r, r.email ?? '');
+  }
+  /** The button: the browser's dialog. */
+  async function choosePasskey(): Promise<void> {
+    stopSuggesting();
+    let response: unknown;
+    try {
+      const options = await flow.passkeyRequest();
+      response = await askPasskey(options).catch(() => {
+        throw new Error(accountText(o.lang, 'signin.passkeyCancelled'));
+      });
+    } catch (e) {
+      void suggestPasskeys();
+      throw e;
+    }
+    await usePasskey(response);
+  }
+
+  let endOffer: (() => void) | null = null;
+  /** After a sign-in by code, once per account: a passkey for the next time, or not now. The person is signed in already. */
+  async function offerPasskey(): Promise<void> {
+    if (!o.account || gone || !(await deviceMakesPasskeys())) return;
+    const account = o.account.replace(/\/$/, '');
+    // Said to be shown before it is, so that it never comes back; if that fails, it is not shown.
+    try {
+      await request('POST', account + '/passkeys/offered', {});
+    } catch {
+      return;
+    }
+    if (gone) return;
+    const h = o.heading === 2 ? 'h2' : 'h1';
+    el.innerHTML = `<div class="si-offer ap" role="group" aria-labelledby="si-offer-title">
+      <${h} id="si-offer-title" tabindex="-1" ${cls('', h === 'h1' ? c.title : c.heading)}>${T('signin.offerTitle')}</${h}>
+      <p ${cls('', c.hint)}>${T('signin.offer')}</p>
+      <p ${cls('ap-error', c.error)} role="alert"></p>
+      <p class="si-links"><button type="button" ${cls('', c.button)} data-si="offer-yes">${T('passkeys.create')}</button>
+      <button type="button" ${cls('', c.secondary)} data-si="offer-no">${T('signin.offerLater')}</button></p>
+      <p ${cls('', c.hint)}>${T('signin.offerHint')}</p></div>`;
+    el.querySelector<HTMLElement>('#si-offer-title')?.focus();
+    await new Promise<void>(done => {
+      endOffer = done;
+    });
+    endOffer = null;
+  }
+  async function acceptOffer(): Promise<void> {
+    const account = o.account!.replace(/\/$/, '');
+    const options = await request<PasskeyCreation>('POST', account + '/passkeys/options', {});
+    let response: unknown;
+    try {
+      response = await makePasskey(options);
+    } catch (e) {
+      throw new Error(accountText(o.lang, `passkeys.${(e as PasskeyError).reason}`));
+    }
+    await request('POST', account + '/passkeys/add', { response, name: deviceName() });
+    status(accountText(o.lang, 'passkeys.added'));
+    endOffer?.();
   }
 
   const value = (id: string): string => el.querySelector<HTMLInputElement>('#' + id)?.value ?? '';
@@ -200,7 +324,9 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     }
   }
   async function signedIn(r: SignedIn, email: string): Promise<void> {
+    stopSuggesting();
     if (r.created) status(accountText(o.lang, 'signin.welcome'));
+    if (r.offerPasskey) await offerPasskey();
     await o.onSignedIn({ ...r, email });
     if (o.returnTo) location.assign(o.returnTo);
   }
@@ -234,7 +360,13 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
       draw();
       return;
     }
+    if (b.dataset.si === 'offer-no') {
+      endOffer?.();
+      return;
+    }
     void act(b, async () => {
+      if (b.dataset.si === 'passkey') await choosePasskey();
+      if (b.dataset.si === 'offer-yes') await acceptOffer();
       if (b.dataset.si === 'forgot') {
         await flow.forgot();
         draw();
@@ -259,7 +391,11 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
   return {
     flow,
     destroy: () => {
+      gone = true;
       unbind?.();
+      stopSuggesting();
+      // Taken away while a passkey is offered: the person is signed in, and the app must know.
+      endOffer?.();
       el.removeEventListener('submit', onSubmit);
       el.removeEventListener('click', onClick);
       el.removeEventListener('input', onInput);

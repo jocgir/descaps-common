@@ -104,7 +104,7 @@ test('a known address without a password: a code that signs in; « Resend » and
   assert.equal(f.email, 'c@x.test', 'the address stays, to be changed');
   await f.start('c@x.test').catch(() => {}); // within the 30-second gap: the step stays as it was
   f.step = { kind: 'code', known: true };
-  assert.deepEqual(await f.code(lastCode(b)), { ok: true, created: false }, 'the code sent still signs in');
+  assert.deepEqual(await f.code(lastCode(b)), { ok: true, created: false, offerPasskey: true }, 'the code sent still signs in');
 });
 
 test('visits: a new visit starts at the address (prefilled); a redraw keeps the step, unless it is too old', async () => {

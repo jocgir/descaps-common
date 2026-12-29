@@ -68,6 +68,12 @@ export async function sendAccountMail(cfg: AccountsConfig, to: string, mail: Mai
 
 const esc = (s: string): string =>
   s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** An email of plain paragraphs, its texts escaped. */
+export const mailText = (subject: string, paragraphs: readonly string[]): Mail => ({
+  subject,
+  text: paragraphs.join('\n\n'),
+  html: paragraphs.map(p => `<p>${esc(p)}</p>`).join(''),
+});
 /**
  * The text of an account email, in a language: `html` is the inner part, which each app puts in its own frame.
  * The code shows as "123 456".

@@ -72,5 +72,16 @@
   "account.imageTooBig": "이미지가 너무 큽니다(최대 {kb}KB)",
   "account.imageType": "지원되지 않는 이미지 형식입니다",
   "account.tooManyImages": "계정당 이미지는 최대 {max}개입니다. 먼저 하나를 삭제하세요.",
-  "account.imageNotFound": "이 이미지는 내 계정에 없습니다"
+  "account.imageNotFound": "이 이미지는 내 계정에 없습니다",
+  "account.passkeyUnavailable": "이 주소에서는 패스키를 사용할 수 없습니다",
+  "account.passkeyRefused": "인식할 수 없는 패스키입니다. 계정에서 삭제된 패스키라면 이메일 주소로 로그인하세요.",
+  "account.passkeyExpired": "요청이 만료되었습니다. 다시 시도하세요.",
+  "account.tooManyPasskeyTries": "패스키 시도 횟수가 너무 많습니다. 나중에 다시 시도하세요.",
+  "account.tooManyPasskeys": "계정당 패스키는 최대 {max}개입니다. 먼저 하나를 삭제하세요.",
+  "account.passkeyNotAdded": "이 패스키를 추가하지 못했습니다. 다시 시도하세요.",
+  "account.passkeyNameRequired": "이 패스키의 이름을 입력하세요",
+  "account.passkeyNotFound": "이 패스키는 내 계정에 없습니다",
+  "mail.passkey.subject": "계정에 패스키가 추가되었습니다",
+  "mail.passkey.intro": "{app}({host})에서 계정에 패스키(얼굴, 지문, 보안 키 등)가 방금 추가되었습니다. 이 패스키로 descaps.ca의 모든 앱에 로그인할 수 있습니다.",
+  "mail.passkey.outro": "본인이 아니라면 ‘내 계정’을 열어 이 패스키를 삭제한 다음 모든 기기에서 로그아웃하세요. 다시 로그인하여 비밀번호가 있으면 변경하고, 모르는 주소나 패스키가 남아 있지 않은지 확인하세요."
 }

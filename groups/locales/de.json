@@ -72,5 +72,16 @@
   "account.imageTooBig": "Dieses Bild ist zu groß (höchstens {kb} KB)",
   "account.imageType": "Dieses Bild hat kein zulässiges Format",
   "account.tooManyImages": "Ein Konto hat höchstens {max} Bilder. Entferne zuerst eines.",
-  "account.imageNotFound": "Dieses Bild gehört nicht zu deinem Konto"
+  "account.imageNotFound": "Dieses Bild gehört nicht zu deinem Konto",
+  "account.passkeyUnavailable": "Passkeys funktionieren unter dieser Adresse nicht",
+  "account.passkeyRefused": "Dieser Passkey wurde nicht erkannt. Falls er aus deinem Konto entfernt wurde, melde dich mit deiner E-Mail-Adresse an.",
+  "account.passkeyExpired": "Diese Anfrage ist abgelaufen. Versuche es noch einmal.",
+  "account.tooManyPasskeyTries": "Zu viele Versuche mit einem Passkey. Versuche es später noch einmal.",
+  "account.tooManyPasskeys": "Ein Konto hat höchstens {max} Passkeys. Entferne zuerst einen.",
+  "account.passkeyNotAdded": "Dieser Passkey konnte nicht hinzugefügt werden. Versuche es noch einmal.",
+  "account.passkeyNameRequired": "Gib diesem Passkey einen Namen",
+  "account.passkeyNotFound": "Dieser Passkey gehört nicht zu deinem Konto",
+  "mail.passkey.subject": "Deinem Konto wurde ein Passkey hinzugefügt",
+  "mail.passkey.intro": "Deinem Konto wurde gerade über {app} ({host}) ein Passkey (Gesicht, Fingerabdruck, Sicherheitsschlüssel…) hinzugefügt. Damit kann man sich in allen Apps von descaps.ca anmelden.",
+  "mail.passkey.outro": "Falls du das nicht warst: Öffne „Mein Konto“, entferne diesen Passkey und melde dich auf allen Geräten ab. Melde dich wieder an, ändere dein Passwort, falls du eines hast, und prüfe, dass keine unbekannte Adresse und kein unbekannter Passkey übrig ist."
 }

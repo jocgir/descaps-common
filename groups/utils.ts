@@ -34,10 +34,7 @@ export const rid = (n = 12): string => {
     .replace(/=+$/, '');
 };
 export const clip = (s: unknown, n: number): string | null => (s == null ? null : String(s).trim().slice(0, n)) || null;
-export const normEmail = (e: unknown): string =>
-  String(e || '')
-    .trim()
-    .toLowerCase();
+export const normEmail = (e: unknown): string => (typeof e === 'string' ? e : '').trim().toLowerCase();
 export const validEmail = (e: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
 /** "?,?,?" for an SQL list. */
 export const placeholders = (n: number): string => Array(n).fill('?').join(',');

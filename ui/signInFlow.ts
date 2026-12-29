@@ -6,7 +6,7 @@
 // `resume`) starts at the address step, the last address prefilled and editable; a redraw of the same form (a change
 // of language) keeps the step. Signing in forgets the address. A code step older than a code's life (10 minutes)
 // starts over.
-import type { CodeSent, SignedIn, SignInStart } from '../accounts/pageTypes.ts';
+import type { CodeSent, PasskeyRequest, SignedIn, SignInStart } from '../accounts/pageTypes.ts';
 
 export type SignInStep =
   { kind: 'email' } | { kind: 'password' } | { kind: 'code'; known: boolean; devCode?: string } | { kind: 'reset'; devCode?: string };
@@ -18,6 +18,8 @@ export interface SignInRoutes {
   password: string;
   reset: string;
   resetFinish: string;
+  passkeyStart: string;
+  passkey: string;
 }
 export const DEFAULT_SIGN_IN_ROUTES: SignInRoutes = {
   start: 'start',
@@ -25,6 +27,8 @@ export const DEFAULT_SIGN_IN_ROUTES: SignInRoutes = {
   password: 'password',
   reset: 'reset',
   resetFinish: 'reset/finish',
+  passkeyStart: 'passkey-start',
+  passkey: 'passkey',
 };
 
 export type SignInRequest = <T>(method: 'POST', url: string, body: unknown) => Promise<T>;
@@ -82,6 +86,14 @@ export class SignInFlow {
     return this.signedIn(
       await this.request<SignedIn>('POST', this.url('code'), { email: this.email, code, ...(password ? { password } : {}) }),
     );
+  }
+  /** What the browser needs to ask for a passkey. */
+  passkeyRequest(): Promise<PasskeyRequest> {
+    return this.request<PasskeyRequest>('POST', this.url('passkeyStart'), {});
+  }
+  /** Signs in with the passkey's answer. */
+  async passkey(response: unknown): Promise<SignedIn> {
+    return this.signedIn(await this.request<SignedIn>('POST', this.url('passkey'), { response }));
   }
   /** « Forgot password »: a reset code is sent. */
   async forgot(): Promise<SignInStep> {
