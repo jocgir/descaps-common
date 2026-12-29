@@ -184,6 +184,25 @@ import { createGroup, pickLang, Refusal } from 'descaps-common';
 
 Pour publier un changement : le fusionner ici, étiqueter une nouvelle version (`git tag v1.1.0 && git push --tags`), puis changer l'étiquette dans le `package.json` de chaque app. Pour essayer un changement pas encore publié dans une app, lancer `npm link ../descaps-common` dans l'app.
 
+## Les secrets d'une app
+
+Tous les secrets de descaps.ca sont dans un seul élément de 1Password, `Descaps`, dans le coffre `Private` du compte personnel (`my.1password.com` ; `DESCAPS_OP_ACCOUNT` en nomme un autre). `npx descaps-secrets` (`scripts/secrets.mjs`), lancé dans le dossier d'une app, les envoie où il faut. Il lui faut `op`, `gh` et wrangler, connectés.
+
+Chaque champ porte le nom que le code donne à son secret ; les sections sont libres. La commande ne lit que les champs nommés dans `secrets.json`.
+
+| Champ | Pour |
+|---|---|
+| `ACCOUNTS_SECRET` | toutes les apps qui ont des comptes |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | le déploiement par GitHub Actions |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | les rappels de Pep |
+
+- `init <projet> [--db <app>]` écrit `secrets.json`, à versionner : où prendre chaque secret (`op://Private/Descaps/CHAMP`) et où l'envoyer, jamais une valeur. `--db pigeon` : l'app utilise la base de Pigeon. On y ajoute au besoin d'autres secrets, ceux d'un Worker (`"workers": { "worker/wrangler.toml": { … } }`) et les `[vars]` qui ne sont pas dans `wrangler.example.toml` (`wrangler.vars`).
+- `check` dit ce qui manque dans 1Password, Cloudflare et GitHub, et ce qui diffère dans `wrangler.toml`. Il ne compare pas les valeurs : ni Cloudflare ni GitHub ne les redonnent.
+- `push` dit ce qu'il enverrait ; `push --yes` l'envoie. Un secret déjà en place n'est jamais remplacé, sauf si on le nomme : `--replace CLOUDFLARE_API_TOKEN`. **Ne jamais remplacer `ACCOUNTS_SECRET` par une autre valeur** (voir [Mots de passe](#mots-de-passe)).
+- `local` écrit `.dev.vars`, avec les valeurs de test de `secrets.json`, et `wrangler.toml`, fait de `wrangler.example.toml` ; il garde ceux qui existent, sauf avec `--force`.
+
+Aucune valeur n'est affichée, mise dans une ligne de commande ni écrite sur le disque. Les bases sont données par leur nom (`wrangler.databases`) : leurs identifiants, qui ne sont pas des secrets, viennent de Cloudflare.
+
 ## Changements de base
 
 `schema.sql` crée une nouvelle base. `migrations/` contient ce qu'il faut à une base existante, à lancer une fois sur celle de Potluck : `0001-account-lang.sql` (1.2.0) ajoute `accounts.lang` ; `0002-shared-accounts.sql` (1.3.0) ajoute les mots de passe, `account_emails` (rempli avec l'adresse de chaque compte existant, qui compte comme confirmée), `account_codes` et `descaps_settings` ; `0003-account-center.sql` (1.5.0) ajoute `accounts.pw_ver` et `accounts.image_id`, `account_images` et `account_app_images`. Les migrations ne font qu'ajouter : les apps encore à la version précédente continuent de marcher jusqu'à leur déploiement, et chaque session reste valide.
@@ -200,6 +219,10 @@ npm run lint
 `npm run lint` vérifie le style du code et les erreurs courantes avec [Biome](https://biomejs.dev) (`biome.json`) ; `npm run format` corrige ce qui peut l'être.
 
 Les tests tournent sur une base en mémoire (`node:sqlite`) créée à partir de `schema.sql`. `test/accounts.test.ts` couvre l'inscription et la connexion par code et par mot de passe, les limites, les réinitialisations, les sessions, les adresses, l'appartenance par adresse confirmée et les anciens liens, les invitations, les courriels des comptes (la clé chiffrée, jamais en clair) et les migrations 0002 et 0003 sur une base 1.2.0. `test/account-center.test.ts` couvre les règles des mots de passe, la vérification des mots de passe divulgués (le service simulé : seul le préfixe envoyé, l'en-tête de remplissage, une panne ou un délai dépassé laissent passer le mot de passe), le poivre et la mise à jour des anciens hachages, les images (types, taille, 6 au plus, celle par défaut, le choix de chaque app, les images des membres, l'adresse en cache), « Me déconnecter de tous mes appareils », le gestionnaire de « Mon compte » et le script de copie des avatars. `test/sign-in.test.ts` mène les étapes de la connexion contre `signInApi` : un nouveau compte par code avec son mot de passe, l'étape du mot de passe, « Mot de passe oublié », « Renvoyer », « Utiliser une autre adresse », ce que gardent une nouvelle visite et un redessin, les routes propres aux apps. `test/group-manage.test.ts` couvre « Gérer le groupe » : son gestionnaire (la vue, chaque changement, les crochets de l'app, les routes qui ne sont pas les siennes), ses permissions (gestionnaires seulement ; un membre, une personne étrangère au groupe, une personne déconnectée sont refusés) et la logique de l'écran. `test/ui/accountPage.test.ts` vérifie les catalogues de la page et les mots de l'indice de mot de passe. `test/pwa.test.mjs` couvre les apps installables : les manifestes, `buildPwa` sur un `dist/` inventé (la coquille tirée d'`index.html`, la version qui change avec n'importe quel fichier, les balises ou icônes manquantes refusées), la page hors ligne, et le service worker lancé contre un faux réseau : la coquille gardée sans témoins, aucune requête `/api` (GET ou non, navigation ou non, avec un témoin de session) jamais gardée ni servie, aucune réponse privée, `no-store`, `Vary: Cookie` ou en erreur gardée, les pages qui s'ouvrent hors ligne à partir de la coquille, une nouvelle version qui attend, reprend les fichiers inchangés, puis retire l'ancienne cache. `test/ui/pwa.test.ts` vérifie les catalogues de la barre. `test/ui/signOut.test.ts` vérifie ce qu'envoie `signOut()` (`{}` en JSON, qu'accepte un routeur qui refuse les autres écritures) et qu'il ne lève jamais d'erreur.
+
+### Passer à 2.8.0
+
+Rien à migrer. Une app peut maintenant prendre ses secrets dans 1Password avec `npx descaps-secrets` : voir [Les secrets d'une app](#les-secrets-dune-app).
 
 ### Passer à 2.7.0
 
