@@ -25,10 +25,9 @@ const VALUES = {
   'op://Private/Descaps/ACCOUNTS_SECRET': 'valeur-secrete-1',
   'op://Private/Descaps/CLOUDFLARE_API_TOKEN': 'valeur-secrete-2',
   'op://Private/Descaps/CLOUDFLARE_ACCOUNT_ID': 'valeur-secrete-3',
-  'op://Private/Descaps/PIGEON_DATABASE_ID': 'id-pigeon',
-  'op://Private/Descaps/PL_DATABASE_ID': 'id-potluck',
 };
-let locked, dir, vault, pages, github, calls, said, ignored, putFails;
+const BASES = { pigeon: 'id-pigeon', potluck: 'id-potluck' };
+let bases, locked, dir, vault, pages, github, calls, said, ignored, putFails;
 
 const yes = (out = '') => ({ ok: true, out, err: '' }),
   no = { ok: false, out: '', err: 'refused' };
@@ -40,6 +39,7 @@ function run(cmd, args, { input } = {}) {
   }
   if (cmd === 'git') return ignored ? yes() : no;
   if (cmd === 'gh') return args[1] === 'list' ? yes(JSON.stringify(github.map(name => ({ name })))) : yes();
+  if (args.includes('d1')) return bases ? yes(JSON.stringify(Object.entries(bases).map(([name, uuid]) => ({ name, uuid })))) : no;
   if (args.includes('list'))
     return pages ? yes(`The "production" environment…\n${pages.map(n => `  - ${n}: Value Encrypted\n`).join('')}`) : no;
   return putFails ? { ...no, err: input } : yes();
@@ -56,6 +56,7 @@ beforeEach(() => {
   github = [];
   calls = [];
   said = [];
+  bases = { ...BASES };
   locked = false;
   ignored = true;
   putFails = false;
@@ -72,10 +73,10 @@ afterEach(() => {
 test('init writes references only, and never over a manifest', () => {
   const m = JSON.parse(file('secrets.json'));
   assert.deepEqual(problems(m), []);
-  assert.equal(m.wrangler.databases.DB, 'op://Private/Descaps/PIGEON_DATABASE_ID');
+  assert.equal(m.wrangler.databases.DB, 'pigeon');
   assert.equal(go('init', 'autre'), 2);
   assert.equal(JSON.parse(file('secrets.json')).project, 'essai');
-  assert.equal(manifestFor('mon-app').wrangler.databases.DB, 'op://Private/Descaps/MON_APP_DATABASE_ID');
+  assert.equal(manifestFor('mon-app').wrangler.databases.DB, 'mon-app');
   assert.throws(() => manifestFor('../x'));
 });
 
@@ -106,6 +107,19 @@ test('1Password locked is not a missing field: the command stops at the first tr
   assert.ok(!said.some(l => /missing/.test(l)));
   assert.equal(calls.filter(c => c.cmd === 'op').length, 1);
   assert.equal(go('push', '--yes'), 2);
+  assert.deepEqual(sent(), []);
+});
+
+test('a database Cloudflare does not have, or cannot list, is said and stops push', () => {
+  delete bases.potluck;
+  assert.equal(go('check'), 1);
+  assert.ok(said.some(l => /missing\s+potluck/.test(l)));
+  assert.equal(go('push', '--yes'), 2);
+  bases = null;
+  assert.equal(go('check'), 1);
+  assert.ok(said.some(l => /unknown\s+cannot list the databases/.test(l)));
+  assert.equal(go('push', '--yes'), 2);
+  assert.equal(go('local'), 2);
   assert.deepEqual(sent(), []);
 });
 
@@ -185,12 +199,15 @@ test('local writes test values and wrangler.toml, keeps what is there, and only 
 });
 
 test('wranglerToml fills each database by its binding, in any order, and the vars', () => {
-  const out = wranglerToml(EXAMPLE, { DB: 'a', PL: 'b' }, { COOKIE_DOMAIN: 'descaps.ca', NEW: 'x' });
+  const DB = { name: 'pigeon', id: 'a' },
+    PL = { name: 'potluck', id: 'b' };
+  const out = wranglerToml(EXAMPLE, { DB, PL }, { COOKIE_DOMAIN: 'descaps.ca', NEW: 'x' });
   assert.match(out, /binding = "DB"\ndatabase_name = "pigeon"\ndatabase_id = "a"/);
   assert.match(out, /database_id = "b"\nbinding = "PL"/);
   assert.match(out, /# A comment\nCOOKIE_DOMAIN = "descaps.ca"\nNEW = "x"/);
-  assert.throws(() => wranglerToml(EXAMPLE, { DB: 'a' }));
-  assert.throws(() => wranglerToml(EXAMPLE, { DB: 'a', PL: 'b', AUTRE: 'c' }));
+  assert.throws(() => wranglerToml(EXAMPLE, { DB }));
+  assert.throws(() => wranglerToml(EXAMPLE, { DB, PL, AUTRE: PL }));
+  assert.throws(() => wranglerToml(EXAMPLE, { DB: PL, PL }), /DB is pigeon/);
   assert.deepEqual(differences(out, out.replace('# A comment\n', '').replace('"x"', '"y"  # note')), ['[vars]1 NEW']);
 });
 

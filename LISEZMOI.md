@@ -194,8 +194,6 @@ Chaque champ porte le nom que le code donne à son secret ; les sections sont li
 |---|---|
 | `ACCOUNTS_SECRET` | toutes les apps qui ont des comptes |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | le déploiement par GitHub Actions |
-| `PL_DATABASE_ID` | la base commune (celle de Potluck) |
-| `<APP>_DATABASE_ID`, p. ex. `PIGEON_DATABASE_ID` | la base d'une app |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | les rappels de Pep |
 
 - `init <projet> [--db <app>]` écrit `secrets.json`, à versionner : où prendre chaque secret (`op://Private/Descaps/CHAMP`) et où l'envoyer, jamais une valeur. `--db pigeon` : l'app utilise la base de Pigeon. On y ajoute au besoin d'autres secrets, ceux d'un Worker (`"workers": { "worker/wrangler.toml": { … } }`) et les `[vars]` qui ne sont pas dans `wrangler.example.toml` (`wrangler.vars`).
@@ -203,7 +201,7 @@ Chaque champ porte le nom que le code donne à son secret ; les sections sont li
 - `push` dit ce qu'il enverrait ; `push --yes` l'envoie. Un secret déjà en place n'est jamais remplacé, sauf si on le nomme : `--replace CLOUDFLARE_API_TOKEN`. **Ne jamais remplacer `ACCOUNTS_SECRET` par une autre valeur** (voir [Mots de passe](#mots-de-passe)).
 - `local` écrit `.dev.vars`, avec les valeurs de test de `secrets.json`, et `wrangler.toml`, fait de `wrangler.example.toml` ; il garde ceux qui existent, sauf avec `--force`.
 
-Aucune valeur n'est affichée ni mise dans une ligne de commande ; seuls les identifiants des bases vont sur le disque, dans `wrangler.toml`.
+Aucune valeur n'est affichée, mise dans une ligne de commande ni écrite sur le disque. Les bases sont données par leur nom (`wrangler.databases`) : leurs identifiants, qui ne sont pas des secrets, viennent de Cloudflare.
 
 ## Changements de base
 

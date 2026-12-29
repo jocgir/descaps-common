@@ -194,8 +194,6 @@ Each field has the name the code gives its secret; the sections are free. The co
 |---|---|
 | `ACCOUNTS_SECRET` | every app with accounts |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | deployment by GitHub Actions |
-| `PL_DATABASE_ID` | the shared database (Potluck's) |
-| `<APP>_DATABASE_ID`, e.g. `PIGEON_DATABASE_ID` | an app's database |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Pep's reminders |
 
 - `init <project> [--db <app>]` writes `secrets.json`, to commit: where each secret comes from (`op://Private/Descaps/FIELD`) and where it goes, never a value. `--db pigeon`: the app uses Pigeon's database. Add other secrets to it as needed, those of a Worker (`"workers": { "worker/wrangler.toml": { … } }`) and the `[vars]` that `wrangler.example.toml` does not have (`wrangler.vars`).
@@ -203,7 +201,7 @@ Each field has the name the code gives its secret; the sections are free. The co
 - `push` says what it would send; `push --yes` sends it. A secret already in place is never replaced unless named: `--replace CLOUDFLARE_API_TOKEN`. **Never replace `ACCOUNTS_SECRET` with another value** (see [Passwords](#passwords)).
 - `local` writes `.dev.vars`, with the test values of `secrets.json`, and `wrangler.toml`, made from `wrangler.example.toml`; it keeps those that exist, unless `--force`.
 
-No value is shown or put on a command line; only the databases' ids go to disk, in `wrangler.toml`.
+No value is shown, put on a command line or written to disk. The databases are given by their names (`wrangler.databases`): their ids, which are no secret, come from Cloudflare.
 
 ## Database changes
 

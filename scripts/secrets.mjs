@@ -6,8 +6,8 @@
 //   npx descaps-secrets local [--force]              writes .dev.vars (test values) and wrangler.toml.
 //
 // secrets.json is committed: it holds references (op://vault/item/field), never a value. No value is ever printed, put
-// on a command line or, but for the database ids of wrangler.toml, written to disk: each goes from `op` to the other
-// tool through its standard input.
+// on a command line or written to disk: each goes from `op` to the other tool through its standard input.
+// A database is given by its name; its id, which is no secret but stays out of the public repos, comes from Cloudflare.
 // A secret already in place is left alone unless --replace names it: neither Cloudflare nor GitHub gives a value back,
 // and a different ACCOUNTS_SECRET would break every peppered password and the mail key.
 import { spawnSync } from 'node:child_process';
@@ -23,6 +23,7 @@ export const ITEM = 'op://Private/Descaps';
 const WRANGLER = 'wrangler';
 const NAME = /^[A-Z][A-Z0-9_]*$/;
 const PROJECT = /^[a-z][a-z0-9-]*$/;
+const DATABASE = /^[a-z][a-z0-9_-]{0,31}$/;
 const REF = /^op:\/\/[^/]+\/[^/]+\/.+$/;
 
 export class Failure extends Error {}
@@ -42,7 +43,7 @@ export function manifestFor(project, db = project) {
       CLOUDFLARE_ACCOUNT_ID: ref('CLOUDFLARE_ACCOUNT_ID'),
       WRANGLER_TOML: WRANGLER,
     },
-    wrangler: { databases: { DB: ref(`${db.toUpperCase().replaceAll('-', '_')}_DATABASE_ID`), PL: ref('PL_DATABASE_ID') }, vars: {} },
+    wrangler: { databases: { DB: db, PL: 'potluck' }, vars: {} },
     local: { ACCOUNTS_SECRET: 'local-secret', DEV: '1' },
   };
 }
@@ -61,7 +62,8 @@ export function problems(m) {
   refs('cloudflare', m.cloudflare);
   refs('github', m.github, true);
   for (const [config, list] of Object.entries(m.workers || {})) refs(`workers.${config}`, list);
-  refs('wrangler.databases', m.wrangler?.databases);
+  for (const [binding, name] of Object.entries(m.wrangler?.databases || {}))
+    if (!DATABASE.test(name)) out.push(`wrangler.databases.${binding}: must be the name of a database`);
   if (Object.values(m.github || {}).includes(WRANGLER) && !m.wrangler) out.push('wrangler: missing, and github needs it');
   for (const [name, value] of Object.entries(m.local || {})) {
     if (!NAME.test(name)) out.push(`local.${name}: not a variable's name`);
@@ -71,21 +73,26 @@ export function problems(m) {
   return out;
 }
 
-/** wrangler.example.toml with its database ids (by binding) and [vars] filled in. */
-export function wranglerToml(example, ids, vars = {}) {
+/** wrangler.example.toml with its databases (by binding: `{ name, id }`) and [vars] filled in. */
+export function wranglerToml(example, databases, vars = {}) {
   const lines = example.split('\n'),
-    left = new Set(Object.keys(ids)),
+    left = new Set(Object.keys(databases)),
     toSet = new Map(Object.entries(vars));
   let section = '',
     binding = '',
+    name = '',
     idLine = -1,
     varsEnd = -1;
   const place = () => {
-    if (section === '[[d1_databases]]' && idLine >= 0 && binding in ids) {
-      lines[idLine] = `database_id = ${JSON.stringify(ids[binding])}`;
+    if (section === '[[d1_databases]]' && idLine >= 0 && Object.hasOwn(databases, binding)) {
+      const d = databases[binding];
+      // One base's name with another's id would send the migrations to the wrong one.
+      if (name && name !== d.name) fail(`${binding} is ${name} in wrangler.example.toml, but ${d.name} in secrets.json.`);
+      lines[idLine] = `database_id = ${JSON.stringify(d.id)}`;
       left.delete(binding);
     }
     binding = '';
+    name = '';
     idLine = -1;
   };
   lines.forEach((line, i) => {
@@ -99,6 +106,7 @@ export function wranglerToml(example, ids, vars = {}) {
     const [, key, text] = /^\s*([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)")?/.exec(line) || [];
     if (!key) return;
     if (section === '[[d1_databases]]' && key === 'binding') binding = text;
+    if (section === '[[d1_databases]]' && key === 'database_name') name = text;
     if (section === '[[d1_databases]]' && key === 'database_id') idLine = i;
     if (section !== '[vars]') return;
     varsEnd = i;
@@ -178,6 +186,20 @@ export function main(
   };
   const need = ref => read(ref) ?? fail(`1Password (${account}) has nothing in ${ref}.`);
 
+  let known;
+  /** The ids of the account's databases, by name; null when Cloudflare cannot say. Asked once. */
+  const databaseIds = () => {
+    if (known === undefined) {
+      const r = run('npx', ['--no-install', 'wrangler', 'd1', 'list', '--json'], { cwd });
+      try {
+        known = r.ok ? new Map(JSON.parse(r.out.slice(r.out.indexOf('['))).map(d => [d.name, d.uuid])) : null;
+      } catch {
+        known = null;
+      }
+    }
+    return known;
+  };
+
   const manifest = () => {
     if (!existsSync(path('secrets.json'))) fail('No secrets.json here: run « init <project> » first.');
     let m;
@@ -193,8 +215,14 @@ export function main(
 
   const makeWrangler = m => {
     if (!existsSync(path('wrangler.example.toml'))) fail('No wrangler.example.toml here.');
-    const ids = Object.fromEntries(Object.entries(m.wrangler.databases || {}).map(([k, ref]) => [k, need(ref)]));
-    return wranglerToml(readFileSync(path('wrangler.example.toml'), 'utf8'), ids, m.wrangler.vars);
+    const ids = databaseIds() ?? fail('Cannot list the databases of Cloudflare: is wrangler signed in?');
+    const databases = Object.fromEntries(
+      Object.entries(m.wrangler.databases || {}).map(([binding, name]) => [
+        binding,
+        { name, id: ids.get(name) ?? fail(`Cloudflare has no database named ${name}: create it first.`) },
+      ]),
+    );
+    return wranglerToml(readFileSync(path('wrangler.example.toml'), 'utf8'), databases, m.wrangler.vars);
   };
   /** Where the wrangler.toml in use says something else than the one made from the manifest. */
   const drift = made => (existsSync(path('wrangler.toml')) ? differences(readFileSync(path('wrangler.toml'), 'utf8'), made) : []);
@@ -250,7 +278,7 @@ export function main(
         if (state !== 'ok') missing++;
         say(`  ${state.padEnd(8)} ${name}`);
       };
-      const refs = [m.cloudflare, ...Object.values(m.workers || {}), m.github, m.wrangler?.databases].flatMap(x => Object.values(x || {}));
+      const refs = [m.cloudflare, ...Object.values(m.workers || {}), m.github].flatMap(x => Object.values(x || {}));
       say(`1Password (${account})`);
       for (const ref of new Set(refs.filter(r => r !== WRANGLER))) line(read(ref) === null ? 'missing' : 'ok', ref);
       for (const p of places(m)) {
@@ -258,7 +286,13 @@ export function main(
         if (!p.has) line('unknown', 'cannot list its secrets: not signed in, or not created yet');
         else for (const name of Object.keys(p.wanted)) line(p.has.has(name) ? 'ok' : 'missing', name);
       }
-      if (m.wrangler && Object.values(m.wrangler.databases || {}).every(r => read(r) !== null)) {
+      const bases = Object.values(m.wrangler?.databases || {});
+      if (bases.length) {
+        say('Cloudflare D1');
+        if (!databaseIds()) line('unknown', 'cannot list the databases: is wrangler signed in?');
+        else for (const name of new Set(bases)) line(databaseIds().has(name) ? 'ok' : 'missing', name);
+      }
+      if (m.wrangler && bases.every(name => databaseIds()?.has(name))) {
         const d = drift(makeWrangler(m));
         if (d.length) {
           say('wrangler.toml');
@@ -272,8 +306,8 @@ export function main(
     push() {
       const m = manifest(),
         all = places(m);
-      const known = new Set(all.flatMap(p => Object.keys(p.wanted)));
-      for (const name of replace) if (!known.has(name)) fail(`--replace ${name}: not in secrets.json.`);
+      const names = new Set(all.flatMap(p => Object.keys(p.wanted)));
+      for (const name of replace) if (!names.has(name)) fail(`--replace ${name}: not in secrets.json.`);
       const unknown = all.filter(p => !p.has);
       if (unknown.length)
         fail(`Cannot list the secrets of ${unknown.map(p => p.title).join(', ')}: sign in, or create it first. Nothing was sent.`);
