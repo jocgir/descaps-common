@@ -5,19 +5,19 @@ import { descapsApps, descapsApp, APP_IDS, APP_MESSAGES } from '../apps/index.ts
 import { checkCatalogs } from '../i18n/check.ts';
 import { LANGS } from '../i18n/index.ts';
 
-test('the list: Potluck, Pigeon, Popote, Panier, Pep, Pluriel, Popcorn, Pissenlit and Pochette, without the current app', () => {
+test('the list: Potluck, Pigeon, Popote, Panier, Pep, Pluriel, Popcorn, Pissenlit, Pochette and Patente, without the current app', () => {
   assert.deepEqual(
     descapsApps('en').map(a => a.id),
-    ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit', 'pochette'],
+    ['potluck', 'pigeon', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit', 'pochette', 'patente'],
   );
   assert.deepEqual(
     descapsApps('fr', 'pigeon').map(a => a.id),
-    ['potluck', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit', 'pochette'],
+    ['potluck', 'popote', 'panier', 'pep', 'ensemble', 'popcorn', 'pissenlit', 'pochette', 'patente'],
   );
-  assert.deepEqual(descapsApps('fr', null).length, 9);
+  assert.deepEqual(descapsApps('fr', null).length, 10);
 });
 
-test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon, Panier, Pep, Pluriel, Popcorn, Pissenlit and Pochette keep theirs', () => {
+test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon, Panier, Pep, Pluriel, Popcorn, Pissenlit, Pochette and Patente keep theirs', () => {
   assert.deepEqual([descapsApp('popote', 'fr').name, descapsApp('popote', 'fr').url], ['Popote', 'https://popote.descaps.ca/']);
   for (const lang of LANGS.filter(l => l !== 'fr'))
     assert.deepEqual([descapsApp('popote', lang).name, descapsApp('popote', lang).url], ['Pie', 'https://pie.descaps.ca/']);
@@ -33,6 +33,7 @@ test('names and addresses: Popote in French, Pie elsewhere; Potluck, Pigeon, Pan
       ['Pissenlit', 'https://pissenlit.descaps.ca/'],
     );
     assert.deepEqual([descapsApp('pochette', lang).name, descapsApp('pochette', lang).url], ['Pochette', 'https://pochette.descaps.ca/']);
+    assert.deepEqual([descapsApp('patente', lang).name, descapsApp('patente', lang).url], ['Patente', 'https://patente.descaps.ca/']);
   }
 });
 
