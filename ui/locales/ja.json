@@ -25,6 +25,7 @@
   "password.current": "現在のパスワード",
   "password.new": "新しいパスワード",
   "password.hint": "{min}文字以上で、どんな文字でも使えます。互いに関係のない単語をいくつか並べると、覚えやすく推測されにくいパスワードになります。",
+  "password.choose": "パスワードを設定",
   "password.set": "このパスワードを使う",
   "password.change": "パスワードを変更",
   "password.saved": "パスワードを保存しました。ほかの端末はログアウトしました。",

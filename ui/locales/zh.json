@@ -25,6 +25,7 @@
   "password.current": "当前密码",
   "password.new": "新密码",
   "password.hint": "至少 {min} 个字符，任何字符都可以。几个互不相关的词组成的密码既好记又难猜。",
+  "password.choose": "设置密码",
   "password.set": "使用这个密码",
   "password.change": "更改密码",
   "password.saved": "密码已保存。你的其他设备已退出登录。",

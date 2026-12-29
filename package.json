@@ -1,6 +1,6 @@
 {
   "name": "descaps-common",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared code of the descaps.ca apps: accounts, sessions, groups, their members, couples and families.",
@@ -88,6 +88,7 @@
     "@biomejs/biome": "2.6.11",
     "@cloudflare/workers-types": "^5.20261214.1",
     "@types/node": "^26.6.12",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.0.2"
   },
   "dependencies": {

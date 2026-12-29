@@ -25,6 +25,7 @@
   "password.current": "Password attuale",
   "password.new": "Nuova password",
   "password.hint": "Almeno {min} caratteri, quelli che vuoi. Qualche parola senza legame tra loro forma una password facile da ricordare e difficile da indovinare.",
+  "password.choose": "Scegli una password",
   "password.set": "Usa questa password",
   "password.change": "Cambia la password",
   "password.saved": "Password salvata. Gli altri tuoi dispositivi sono stati disconnessi.",
