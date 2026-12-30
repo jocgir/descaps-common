@@ -9,12 +9,12 @@
 // person's language from the app's API, and show where the action was.
 import { LANG_CHOICES, formatDate, langOf, type LangChoice } from '../i18n/index.ts';
 import { descapsApps } from '../apps/index.ts';
-import type { AccountPageView, PasskeyCreation } from '../accounts/pageTypes.ts';
+import type { AccountPageView, AddedPasskey, PasskeyCreation } from '../accounts/pageTypes.ts';
 import { langPicker } from './langPicker.ts';
 import { accountText, loadAccountTexts, type AccountTextKey } from './accountText.ts';
 import { bindPasswordHint } from './passwordHint.ts';
 import { resizeImage } from './resizeImage.ts';
-import { type PasskeyError, deviceName, forgetPasskey, makePasskey, passkeysWork } from './passkey.ts';
+import { type PasskeyError, deviceName, forgetPasskey, makePasskey, namePasskeys, passkeysWork } from './passkey.ts';
 import { addAccountStyles } from './accountStyles.ts';
 import type { Params } from '../i18n/index.ts';
 
@@ -110,8 +110,12 @@ export async function mountAccountPage(
   /** The password form while it is open, the same element through the page's redraws (what is typed in it stays). */
   let passwordForm: HTMLFormElement | null = null;
   let unbindHint: (() => void) | null = null;
-  /** The passkey being named (null id: a new one), with what is typed, through the page's redraws. */
-  let naming: { id: string | null; value: string } | null = null;
+  /** The passkey being renamed, with what is typed, through the page's redraws. */
+  let naming: { id: string; value: string } | null = null;
+  /** What to know before making a passkey is shown, with the button that makes it. */
+  let adding = false;
+  /** The passkeys added from this page: whether each is synced is known when it is made. */
+  const added = new Map<string, AddedPasskey['synced']>();
 
   const status = (text: string, error = false): void => {
     if (o.notify) {
@@ -211,52 +215,69 @@ export async function mountAccountPage(
     el.querySelector('.ap-password')!.replaceChildren(passwordForm);
   }
 
-  /** The passkeys, where there are some or one can be added. Their names are asked for in place. */
+  /** The passkeys, where there are some or one can be added. A new name is asked for in place. */
   const passkeysSection = (v: AccountPageView): string => {
     const keys = v.passkeys ?? [],
       canAdd = v.passkeysHere && passkeysWork();
     if (!keys.length && !canAdd) return '';
-    const nameForm = (
-      submit: AccountTextKey,
-    ): string => `<form ${cls('ap-inline', '')} data-ap="name-passkey" novalidate style="flex-basis:100%">
+    const label = v.passkeyIdentity?.label,
+      garden = v.app === 'pissenlit'; // its locked categories have a passkey of their own
+    const nameForm = (): string => `<form ${cls('ap-inline', '')} data-ap="name-passkey" novalidate style="flex-basis:100%">
         <label class="ap-sr" for="ap-passkey-name">${T('passkeys.name')}</label>
-        <input id="ap-passkey-name" data-id="${esc(naming!.id ?? '')}" ${cls('', c.input)} type="text" autocomplete="off" maxlength="60" placeholder="${T('passkeys.name')}" value="${esc(naming!.value)}" required>
-        <button type="submit" ${cls('', c.button)}>${T(submit)}</button>
+        <input id="ap-passkey-name" data-id="${esc(naming!.id)}" ${cls('', c.input)} type="text" autocomplete="off" maxlength="60" placeholder="${T('passkeys.name')}" value="${esc(naming!.value)}" required>
+        <button type="submit" ${cls('', c.button)}>${T('manage.save')}</button>
         <button type="button" ${cls('', c.secondary)} data-ap="cancel-passkey">${T('manage.cancel')}</button></form>`;
+    const syncLine = (id: string): string => {
+      const synced = added.get(id);
+      return synced == null ? '' : `<span ${cls('ap-when', c.hint)}>${T(synced ? 'passkeys.synced' : 'passkeys.notSynced')}</span>`;
+    };
     const rows = keys
       .map(
         k => `<li ${cls('ap-row', '')}>${
           naming?.id === k.id
-            ? nameForm('manage.save')
+            ? nameForm()
             : `<span class="ap-addr">${esc(k.name)}</span>
         <button type="button" ${cls('', c.small)} data-ap="rename-passkey" data-id="${esc(k.id)}" aria-label="${T('passkeys.renameLabel', { name: k.name })}">${T('passkeys.rename')}</button>
         <button type="button" ${cls('', c.small)} data-ap="remove-passkey" data-id="${esc(k.id)}" aria-label="${T('passkeys.removeLabel', { name: k.name })}">${T('passkeys.remove')}</button>`
         }
-        <span ${cls('ap-when', c.hint)}>${T('passkeys.addedOn', { date: formatDate(o.lang, k.created) })} · ${k.used ? T('passkeys.usedOn', { date: formatDate(o.lang, k.used) }) : T('passkeys.neverUsed')}</span></li>`,
+        <span ${cls('ap-when', c.hint)}>${T('passkeys.addedOn', { date: formatDate(o.lang, k.created) })} · ${k.used ? T('passkeys.usedOn', { date: formatDate(o.lang, k.used) }) : T('passkeys.neverUsed')}</span>${syncLine(k.id)}</li>`,
       )
       .join('');
     const add = !canAdd
       ? `<p ${cls('', c.hint)}>${T('passkeys.notHere')}</p>`
       : keys.length >= v.maxPasskeys
         ? `<p ${cls('', c.hint)}>${T('passkeys.full', { max: v.maxPasskeys })}</p>`
-        : naming && naming.id === null
-          ? nameForm('passkeys.create')
+        : adding
+          ? `<div class="ap-before" role="group" aria-labelledby="ap-before-title"><p id="ap-before-title" tabindex="-1" ${cls('', c.hint)}>${T('passkeys.before', { name: label ?? 'DesCaps' })}</p>
+        <p class="ap-inline"><button type="button" ${cls('', c.button)} data-ap="make-passkey">${T('passkeys.create')}</button>
+        <button type="button" ${cls('', c.secondary)} data-ap="cancel-passkey">${T('manage.cancel')}</button></p></div>`
           : `<button type="button" ${cls('', c.secondary)} data-ap="add-passkey">${T('passkeys.add')}</button>`;
     return `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-passkeys"><h2 id="ap-h-passkeys" ${cls('', c.heading)}>${T('passkeys.title')}</h2>
       <p ${cls('', c.hint)}>${T('passkeys.hint')}</p>
+      ${garden ? `<p ${cls('', c.hint)}>${T('passkeys.garden')}</p>` : ''}
       ${keys.length ? `<ul class="ap-list">${rows}</ul>` : `<p ${cls('', c.hint)}>${T('passkeys.none')}</p>`}
+      ${keys.length && label && !adding ? `<details class="ap-which"><summary>${T('passkeys.which')}</summary><p ${cls('', c.hint)}>${T('passkeys.whichHelp', { name: label })}${garden ? ' ' + T('passkeys.whichGarden') : ''}</p></details>` : ''}
       <p ${cls('ap-error', c.error)} role="alert" data-ap-err="passkeys"></p>${add}</section>`;
   };
   /** Opens (or closes, null) the name's form, and puts the focus where it goes on. */
   function name(next: typeof naming): void {
     const last = naming;
     naming = next;
+    adding = false;
     draw(view!);
     const field = el.querySelector<HTMLInputElement>('#ap-passkey-name');
     if (field) {
       field.focus();
       field.select();
     } else focusPasskey(last?.id ?? null);
+  }
+  /** Shows (or not) what to know before a passkey is made. */
+  function prepare(on: boolean): void {
+    naming = null;
+    adding = on;
+    draw(view!);
+    if (on) el.querySelector<HTMLElement>('#ap-before-title')?.focus();
+    else focusPasskey(null);
   }
   function focusPasskey(id: string | null): void {
     el.querySelector<HTMLElement>(id ? `[data-ap="rename-passkey"][data-id="${CSS.escape(id)}"]` : '[data-ap="add-passkey"]')?.focus();
@@ -361,7 +382,7 @@ export async function mountAccountPage(
   function draw(v: AccountPageView): void {
     const focused = focusKey();
     const typed = el.querySelector<HTMLInputElement>('#ap-passkey-name');
-    if (naming && typed && typed.dataset.id === (naming.id ?? '')) naming.value = typed.value;
+    if (naming && typed && typed.dataset.id === naming.id) naming.value = typed.value;
     el.innerHTML = `<div class="ap">${o.title === false ? '' : `<h1 ${cls('', c.title)}>${T('title')}</h1>`}
       <p class="ap-status" role="status" aria-live="polite"></p>
       ${emailsSection(v)}${passwordSection(v)}${passkeysSection(v)}${birthSection(v)}${imagesSection(v)}${langSection()}${signOutSection(v)}</div>`;
@@ -373,6 +394,7 @@ export async function mountAccountPage(
     if (v.devCode) for (const p of v.pending) if (!devCodes.has(p)) devCodes.set(p, v.devCode);
     draw(v);
     if (message) status(message);
+    if (v.passkeyIdentity && v.passkeys.length) void namePasskeys(v.passkeyIdentity);
     o.onChange?.(v);
   };
 
@@ -433,13 +455,31 @@ export async function mountAccountPage(
         focusPasswordButton();
         break;
       case 'add-passkey':
-        name({ id: null, value: deviceName() });
+        prepare(true);
+        break;
+      case 'make-passkey':
+        void act(
+          b,
+          async () => {
+            const options = await request<PasskeyCreation>('POST', url('/passkeys/options'), {});
+            const response = await makePasskey(options).catch((e: PasskeyError) => {
+              throw new Error(accountText(o.lang, `passkeys.${e.reason}`));
+            });
+            const v = await post('/passkeys/add', { response, device: deviceName() });
+            if (v.addedPasskey) added.set(v.addedPasskey.id, v.addedPasskey.synced);
+            adding = false;
+            show(v, accountText(o.lang, 'passkeys.added'));
+            focusPasskey(null);
+          },
+          errOf('passkeys'),
+        );
         break;
       case 'rename-passkey':
         name({ id: id!, value: view!.passkeys.find(k => k.id === id)?.name ?? '' });
         break;
       case 'cancel-passkey':
-        name(null);
+        if (adding) prepare(false);
+        else name(null);
         break;
       case 'remove-passkey':
         void act(
@@ -524,19 +564,10 @@ export async function mountAccountPage(
         void act(
           f,
           async () => {
-            const { id } = naming!,
-              value = field('#ap-passkey-name');
-            let v: AccountPageView;
-            if (id) v = await post('/passkeys/rename', { id, name: value });
-            else {
-              const options = await request<PasskeyCreation>('POST', url('/passkeys/options'), {});
-              const response = await makePasskey(options).catch((e: PasskeyError) => {
-                throw new Error(accountText(o.lang, `passkeys.${e.reason}`));
-              });
-              v = await post('/passkeys/add', { response, name: value });
-            }
+            const { id } = naming!;
+            const v = await post('/passkeys/rename', { id, name: field('#ap-passkey-name') });
             naming = null;
-            show(v, accountText(o.lang, id ? 'passkeys.renamed' : 'passkeys.added'));
+            show(v, accountText(o.lang, 'passkeys.renamed'));
             focusPasskey(id);
           },
           el.querySelector('[data-ap-err="passkeys"]'),

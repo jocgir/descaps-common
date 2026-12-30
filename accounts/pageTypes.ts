@@ -46,6 +46,21 @@ export interface PasskeyCreation {
   timeout: number;
 }
 
+/** How an account's passkeys are named where a password manager keeps them (WebAuthn's user). `label`: what the pages call
+ *  such an entry, without the address. */
+export interface PasskeyIdentity {
+  label: string;
+  id: string;
+  name: string;
+  displayName: string;
+}
+/** A passkey just added. `synced`: its manager copies it to other devices (true), it stays where it was made (false), or
+ *  neither can be said yet (null). */
+export interface AddedPasskey {
+  id: string;
+  synced: boolean | null;
+}
+
 /** What « My account » shows. */
 export interface AccountPageView extends AccountImages {
   emails: { email: string; primary: boolean }[];
@@ -54,6 +69,10 @@ export interface AccountPageView extends AccountImages {
   passkeys: PasskeyView[];
   /** A passkey can be added from this address (not from pages.dev, for one). */
   passkeysHere: boolean;
+  /** How they are named in a password manager, where they work. */
+  passkeyIdentity?: PasskeyIdentity;
+  /** In the answer to an addition only. */
+  addedPasskey?: AddedPasskey;
   maxPasskeys: number;
   /** An old account without a confirmed address: the page asks for one first. */
   needsEmail: boolean;

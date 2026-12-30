@@ -18,10 +18,10 @@
 //   POST /images/remove       { id }
 //   GET  /images/:id                           the image (no session needed; cached for good)
 //   POST /passkeys/options                     what the browser needs to make a passkey (PasskeyCreation)
-//   POST /passkeys/add         { response, name }   an email tells the person
+//   POST /passkeys/add         { response, device? }   an email tells the person; the answer also has addedPasskey
 //   POST /passkeys/rename      { id, name }
 //   POST /passkeys/remove      { id }
-//   POST /passkeys/offered                     the sign-in form offered a passkey: not again ({ ok })
+//   POST /passkeys/offered                     the sign-in form offered a passkey: not again ({ ok, label })
 //   POST /signout-everywhere                   every session of the account ends, this one too; its passkeys stay
 // Refusals are thrown (Refusal): the app answers them in the person's language, as for the rest of its API.
 import { normEmail, refuse, Refusal } from '../groups/utils.ts';
@@ -43,6 +43,9 @@ import {
   MAX_PASSKEYS,
   accountPasskeys,
   finishAddPasskey,
+  langOfAccount,
+  passkeyIdentity,
+  passkeyLabel,
   passkeyMail,
   passkeyOffered,
   passkeySite,
@@ -94,11 +97,14 @@ export async function accountPageView(
     accountPasskeys(cfg.db, accountId),
     ownBirthDate(cfg.db, accountId),
   ]);
+  const passkeysHere = !!req && !!passkeySite(req.url, cfg.dev),
+    primary = e.emails.find(x => x.primary)?.email;
   return {
     ...e,
     ...images,
     passkeys,
-    passkeysHere: !!req && !!passkeySite(req.url, cfg.dev),
+    passkeysHere,
+    ...(passkeysHere && primary ? { passkeyIdentity: passkeyIdentity(accountId, primary, pickLang(req!, row?.lang)) } : {}),
     maxPasskeys: MAX_PASSKEYS,
     needsEmail: need,
     lang: isLang(row?.lang) ? row.lang : null,
@@ -289,15 +295,16 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
       break;
     case '/passkeys/options':
       return json(await startAddPasskey(cfg, req, a.id));
-    case '/passkeys/add':
-      await tellPasskeyAdded(
-        cfg,
-        req,
-        a.id,
-        await finishAddPasskey(cfg, req, a.id, { response: b.response, name: b.name, session: a.hash }),
-        o,
-      );
-      break;
+    case '/passkeys/add': {
+      const addedPasskey = await finishAddPasskey(cfg, req, a.id, {
+        response: b.response,
+        name: b.name,
+        device: b.device,
+        session: a.hash,
+      });
+      await tellPasskeyAdded(cfg, req, a.id, addedPasskey.id, o);
+      return view({ addedPasskey });
+    }
     case '/passkeys/rename':
       await renamePasskey(cfg.db, a.id, b.id, b.name);
       break;
@@ -306,7 +313,7 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
       break;
     case '/passkeys/offered':
       await passkeyOffered(cfg.db, a.id);
-      return json({ ok: true });
+      return json({ ok: true, label: passkeyLabel(await langOfAccount(cfg.db, a.id, req)) });
   }
   return view();
 }

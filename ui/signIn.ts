@@ -274,8 +274,9 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     if (!o.account || gone || !(await deviceMakesPasskeys())) return;
     const account = o.account.replace(/\/$/, '');
     // Said to be shown before it is, so that it never comes back; if that fails, it is not shown.
+    let label: string | undefined;
     try {
-      await request('POST', account + '/passkeys/offered', {});
+      ({ label } = await request<{ label?: string }>('POST', account + '/passkeys/offered', {}));
     } catch {
       return;
     }
@@ -284,6 +285,7 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     el.innerHTML = `<div class="si-offer ap" role="group" aria-labelledby="si-offer-title">
       <${h} id="si-offer-title" tabindex="-1" ${cls('', h === 'h1' ? c.title : c.heading)}>${T('signin.offerTitle')}</${h}>
       <p ${cls('', c.hint)}>${T('signin.offer')}</p>
+      ${label ? `<p ${cls('', c.hint)}>${T('passkeys.before', { name: label })}</p>` : ''}
       <p ${cls('ap-error', c.error)} role="alert"></p>
       <p class="si-links"><button type="button" ${cls('', c.button)} data-si="offer-yes">${T('passkeys.create')}</button>
       <button type="button" ${cls('', c.secondary)} data-si="offer-no">${T('signin.offerLater')}</button></p>
@@ -303,7 +305,7 @@ export async function mountSignIn(el: HTMLElement, o: SignInOptions): Promise<{ 
     } catch (e) {
       throw new Error(accountText(o.lang, `passkeys.${(e as PasskeyError).reason}`));
     }
-    await request('POST', account + '/passkeys/add', { response, name: deviceName() });
+    await request('POST', account + '/passkeys/add', { response, device: deviceName() });
     status(accountText(o.lang, 'passkeys.added'));
     endOffer?.();
   }

@@ -87,12 +87,14 @@ Each function takes `accountsConfig(db, ACCOUNTS_SECRET, dev)` and throws a `Ref
 
 One passkey signs in to every app of descaps.ca: its owner (rp.id) is `descaps.ca`, not an app. `accounts/passkeys.ts` holds the rules, `accounts/passkeySite.ts` where they work, `ui/passkey.ts` the browser's side.
 
-- **Added from « My account »** (10 at most): named, listed with when it was added and last used, renamed, removed. The account needs a confirmed address, so losing every passkey never locks anyone out. An email tells the primary address and the oldest one that one was added; it does not repeat the name given to it. If the day's emails have run out, the passkey is refused rather than added in silence; if sending fails for another reason, it stays and the failure is logged.
+- **Added from « My account »** (10 at most): listed with when it was added and last used, renamed, removed. The account needs a confirmed address, so losing every passkey never locks anyone out. An email tells the primary address and the oldest one that one was added; it does not repeat the name given to it. If the day's emails have run out, the passkey is refused rather than added in silence; if sending fails for another reason, it stays and the failure is logged.
 - **Signing in**: a « Use a passkey » button, and the browser's suggestions in the address field where it can (conditional UI). No address is asked for, and every refusal says the same thing, so nothing tells whether an account exists. A browser without passkeys sees neither.
 - **Offered once** per account, after a sign-in by code, on a device that can check a face, a finger or its code (`accounts.passkey_asked`). Not to a new account, nor to one that has a passkey.
 - **Where**: `PASSKEY_ORIGINS`, an exact list, with no wildcard and no pages.dev; the answer must also come from the very address it is posted to. **A new app, or a new address, must be added to the list.** A local run (`dev`) works on `http://localhost`, any port, with rp.id `localhost`: `127.0.0.1` does not work.
 - **Checks**: the person verified, not only present; a random challenge, kept hashed, for one purpose (signing in, or adding for one account), used up by the first answer, right or wrong, and gone after 10 minutes; the user handle; the signature counter, which must grow (a synced passkey always says 0). Attestation is neither asked for nor read. The checks are [@simplewebauthn/server](https://simplewebauthn.dev)'s, loaded when a passkey is used.
 - **« Sign out of all my devices »** ends the sessions passkeys opened and keeps the passkeys, as it keeps the password; the page says so. Removing a passkey keeps the sessions it opened. A changed password leaves passkeys alone. A **reset** one (forgotten password) removes them all, so that one an intruder added does not outlive it; the form says so before. Deleting an account's row deletes its passkeys (`ON DELETE CASCADE`).
+- **Their names**: a new passkey is « DesCaps – Sign-in » in a password manager, in the person's language (`account.passkeyLabel`), then the address: in `rp.name`, `user.name` and `displayName` alike, since managers differ on the one they show. `user.id` never changes. Before one is made, the page says that name and advises a new entry: 1Password keeps one passkey per entry. In Pissenlit only, it also says that these passkeys do not open the locked categories. « My account » asks the browser to give older passkeys this name (`signalCurrentUserDetails`: Chrome, Edge, Safari 26), once per browser and name, and never through an extension's own function; elsewhere, a short help says how to find and rename them.
+- **In the list**, a new passkey is called after the manager that keeps it (its AAGUID, which nothing proves) or, if it cannot be synced, after the device; never after a device when it may be on several. Whether it is synced is said right after it is made only: the database does not keep it.
 - **An app's own passkeys** (Pissenlit's garden) have the app's address as rp.id: browsers never offer one for the other. The user handle here starts with `signin:`, which keeps them apart on localhost too.
 
 ### Notices of a change
@@ -257,6 +259,10 @@ Tests run on an in-memory database (`node:sqlite`) created from `schema.sql`. `t
 
 1. Run `migrations/0005-birth-date.sql` once on Potluck's database (it only adds an empty column), preferably before deploying an app on 2.16.0. In the other order nothing breaks: until the column is there, « My account » does not show the section and `sessionBirthDate` answers `null`.
 2. Bump each app, in any order. One on an older version keeps working and never reads the date. The app's router must let `POST …/birth-date` through under its account route.
+
+### Upgrading to 2.15.0
+
+Nothing to migrate, and nothing to change in an app: bump the version. Existing passkeys keep working. An account's passkeys are now called « DesCaps – Sign-in · address » in password managers. In « My account », adding one no longer asks for a name first; it can be renamed after. An app's test that adds a passkey from the page clicks `[data-ap=make-passkey]` after `[data-ap=add-passkey]`. `PASSKEY_RP_NAME` is gone (`passkeyLabel(lang)` instead), and `finishAddPasskey` returns `{ id, synced }`.
 
 ### Upgrading to 2.14.0
 
