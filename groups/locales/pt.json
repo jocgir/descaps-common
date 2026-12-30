@@ -81,6 +81,8 @@
   "account.passkeyNotAdded": "Não foi possível adicionar esta chave de acesso. Tente de novo.",
   "account.passkeyNameRequired": "Dê um nome a esta chave de acesso",
   "account.passkeyNotFound": "Esta chave de acesso não está na sua conta",
+  "account.passkeyLabel": "DesCaps – Início de sessão",
+  "account.passkeyAnyName": "Chave de acesso",
   "mail.passkey.subject": "Uma chave de acesso foi adicionada à sua conta",
   "mail.passkey.intro": "Uma chave de acesso (rosto, impressão digital, chave de segurança…) acaba de ser adicionada à sua conta a partir de {app} ({host}). Ela permite entrar em todos os aplicativos de descaps.ca.",
   "mail.passkey.outro": "Se não foi você: abra “Minha conta”, remova esta chave de acesso e desconecte todos os seus dispositivos. Entre de novo, troque sua senha se tiver uma e verifique se não resta nenhum endereço ou chave de acesso desconhecido.",

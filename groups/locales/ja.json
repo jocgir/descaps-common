@@ -81,6 +81,8 @@
   "account.passkeyNotAdded": "このパスキーを追加できませんでした。もう一度お試しください。",
   "account.passkeyNameRequired": "このパスキーに名前を付けてください",
   "account.passkeyNotFound": "このパスキーはあなたのアカウントにありません",
+  "account.passkeyLabel": "DesCaps – ログイン",
+  "account.passkeyAnyName": "パスキー",
   "mail.passkey.subject": "アカウントにパスキーが追加されました",
   "mail.passkey.intro": "{app}（{host}）から、あなたのアカウントにパスキー（顔、指紋、セキュリティキーなど）が追加されました。descaps.ca のすべてのアプリにログインできます。",
   "mail.passkey.outro": "心当たりがない場合は、「マイアカウント」を開いてこのパスキーを削除し、すべての端末でログアウトしてください。その後もう一度ログインし、パスワードがあれば変更して、見覚えのないアドレスやパスキーが残っていないか確認してください。",
