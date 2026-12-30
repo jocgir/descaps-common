@@ -1,8 +1,9 @@
 // The page's side of an installable app (descaps-common/ui/pwa): registers the service worker that buildPwa
-// (pwa/build.mjs) wrote, shows a discreet « A new version is ready · Reload » bar when a deploy is waiting (never a
-// silent swap), a quiet notice while offline, and keeps the manifest and the iOS home-screen title in the page's
+// (pwa/build.mjs) wrote, shows a discreet « A new version is ready · Reload » bar when a deploy arrives while the page is
+// open (never a silent swap: opening or reloading the app gives the new version by itself, pwa/sw.js), a quiet notice while offline, and keeps the manifest and the iOS home-screen title in the page's
 // language. Its texts are ui/pwaLocales/<lang>.json, all bundled (a few words each): they must show offline.
 import { createI18n, langOf, type Catalogs, type LangChoice } from '../i18n/index.ts';
+import { appVersion } from './version.ts';
 import fr from './pwaLocales/fr.json' with { type: 'json' };
 import en from './pwaLocales/en.json' with { type: 'json' };
 import es from './pwaLocales/es.json' with { type: 'json' };
@@ -16,6 +17,7 @@ import ko from './pwaLocales/ko.json' with { type: 'json' };
 import hi from './pwaLocales/hi.json' with { type: 'json' };
 import ht from './pwaLocales/ht.json' with { type: 'json' };
 
+export { appVersion, type AppVersion } from './version.ts';
 export type PwaTextKey = keyof typeof fr;
 export const PWA_CATALOGS: Catalogs<PwaTextKey> = { fr, en, es, pt, de, it, zh, ja, ru, ko, hi, ht };
 const { t } = createI18n<PwaTextKey>(PWA_CATALOGS);
@@ -73,6 +75,25 @@ function addStyles(doc: Document): void {
   doc.adoptedStyleSheets = [sheet, ...doc.adoptedStyleSheets];
 }
 
+/** Which version a worker is; undefined when it does not say (one from before 2.17.0, or none any more). */
+function versionOf(worker: ServiceWorker): Promise<string | undefined> {
+  return new Promise(done => {
+    const { port1, port2 } = new MessageChannel();
+    const end = (version?: string): void => {
+      clearTimeout(timer);
+      port1.close();
+      done(version);
+    };
+    const timer = setTimeout(end, 3000);
+    port1.onmessage = (m: MessageEvent<{ version?: string } | null>) => end(m.data?.version);
+    try {
+      worker.postMessage({ type: 'PWA_VERSION' }, [port2]);
+    } catch {
+      end();
+    }
+  });
+}
+
 const CHECK_EVERY = 30 * 60 * 1000;
 
 /** Starts the installable app's page side: call once, when the page knows its language. */
@@ -116,15 +137,13 @@ export function startPwa(options: PwaOptions): PwaHandle {
 
   let reg: ServiceWorkerRegistration | null = null;
   let applying = false,
+    direct = false, // reloading is enough to get the version that waits
     lastCheck = Date.now();
   const sw = 'serviceWorker' in navigator && isSecureContext && options.worker !== false ? navigator.serviceWorker : null;
-  const show = (): void => {
-    bar.hidden = false;
-  };
   const reload = (): void => {
     applying = true;
     const waiting = reg?.waiting;
-    if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
+    if (waiting && !direct) waiting.postMessage({ type: 'SKIP_WAITING' });
     else location.reload();
   };
   bar.querySelector('.pwa-reload')!.addEventListener('click', reload);
@@ -132,15 +151,33 @@ export function startPwa(options: PwaOptions): PwaHandle {
     bar.hidden = true;
   });
 
+  const version = appVersion(doc)?.version;
+  // A worker waits. This page may already be its version (the worker in charge gives the newest page): nothing to say then.
+  // Otherwise the page is in use: ask. A worker in charge from before 2.17.0 gives its own page: the new one must take over.
+  const offer = async (w: ServiceWorker): Promise<void> => {
+    const [next, inCharge] = await Promise.all([versionOf(w), sw?.controller ? versionOf(sw.controller) : undefined]);
+    if (reg?.waiting !== w) return; // another one came, or it took over: their events say what to do
+    direct = !!next && !!inCharge;
+    bar.hidden = !!version && next === version;
+  };
   const watch = (w: ServiceWorker | null): void => {
     w?.addEventListener('statechange', () => {
-      if (w.state === 'installed' && sw?.controller) show();
+      if (w.state === 'installed' && sw?.controller) void offer(w);
     });
   };
-  // A new worker took over: this page asked (reload now), or another tab did (this page runs the old version: offer it).
-  const changed = (): void => {
-    if (applying) location.reload();
-    else show();
+  // The worker removes the files of the versions that no tab runs any more.
+  const tidy = (): void => sw?.controller?.postMessage({ type: 'PWA_TIDY' });
+  // A new worker took over: this page asked (reload now); or a tab did, and this page is its version (nothing to do) or
+  // an older one (offer to reload).
+  const changed = async (): Promise<void> => {
+    if (applying) return location.reload();
+    const now = sw?.controller;
+    bar.hidden = !!now && !!version && (await versionOf(now)) === version;
+    tidy();
+  };
+  // The worker asks which version each tab runs.
+  const asked = (e: MessageEvent<{ type?: string } | null>): void => {
+    if (e.data?.type === 'PWA_VERSION') e.ports[0]?.postMessage({ version });
   };
   const check = async (): Promise<void> => {
     lastCheck = Date.now();
@@ -153,12 +190,15 @@ export function startPwa(options: PwaOptions): PwaHandle {
   if (sw) {
     const hadController = !!sw.controller;
     sw.addEventListener('controllerchange', () => {
-      if (hadController || applying) changed();
+      if (hadController || applying) void changed();
     });
+    sw.addEventListener('message', asked);
+    sw.startMessages();
     sw.register(typeof options.worker === 'string' ? options.worker : '/sw.js').then(
       r => {
         reg = r;
-        if (r.waiting && sw.controller) show();
+        if (r.waiting && sw.controller) void offer(r.waiting);
+        tidy();
         watch(r.installing);
         r.addEventListener('updatefound', () => watch(r.installing));
       },
@@ -182,6 +222,7 @@ export function startPwa(options: PwaOptions): PwaHandle {
       removeEventListener('online', online);
       removeEventListener('offline', online);
       doc.removeEventListener('visibilitychange', visible);
+      sw?.removeEventListener('message', asked);
     },
   };
 }

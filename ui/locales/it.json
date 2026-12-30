@@ -89,6 +89,7 @@
   "lang.title": "Lingua",
   "lang.hint": "La tua scelta segue il tuo account in tutte le app di descaps.ca e sugli altri tuoi dispositivi.",
   "lang.label": "Lingua",
+  "version": "Versione del {date} ({version})",
   "signout.title": "Dispositivi",
   "signout.hint": "Un dispositivo perso o prestato? Disconnetti il tuo account da tutti i dispositivi e da tutte le app, compreso questo.",
   "signout.button": "Esci da tutti i miei dispositivi",

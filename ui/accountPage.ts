@@ -3,7 +3,7 @@
 // It covers the account's addresses (add and confirm by a code, make primary, remove), its password (set or change,
 // with the strength hint; the form is in the page only once asked for), its passkeys (add, rename, remove), its language (the app's language menu), its
 // images (up to 6, made 256-pixel WebP in the browser; one default; « the image used here » for this app) and « Sign
-// out of all my devices ».
+// out of all my devices ». Its last line says which version of the app the page runs.
 //
 // The texts are descaps-common's (ui/locales/), so every app says the same thing; the server's refusals come in the
 // person's language from the app's API, and show where the action was.
@@ -16,6 +16,7 @@ import { bindPasswordHint } from './passwordHint.ts';
 import { resizeImage } from './resizeImage.ts';
 import { type PasskeyError, deviceName, forgetPasskey, makePasskey, namePasskeys, passkeysWork } from './passkey.ts';
 import { addAccountStyles } from './accountStyles.ts';
+import { appVersion } from './version.ts';
 import type { Params } from '../i18n/index.ts';
 
 export type { AccountPageView } from '../accounts/pageTypes.ts';
@@ -330,6 +331,14 @@ export async function mountAccountPage(
     <button type="button" ${cls('', c.secondary)} data-ap="signout-everywhere">${T('signout.button')}</button>
     <p ${cls('ap-error', c.error)} role="alert"></p></section>`;
 
+  /** Which version of the app the page runs, to tell whether an update is there. */
+  const versionLine = (): string => {
+    const at = appVersion(el.ownerDocument);
+    if (!at?.built) return '';
+    const date = formatDate(o.lang, at.built, { dateStyle: 'long', timeStyle: 'short' });
+    return `<p ${cls('ap-version', c.hint)}>${T('version', { date, version: at.version.slice(0, 7) })}</p>`;
+  };
+
   /** What had the focus, to give it back after a redraw: an element with an id, or a button by its action and target. */
   function focusKey(): { el: HTMLElement; id?: string; ap?: string; target?: string; section?: string } | null {
     const a = el.ownerDocument.activeElement as HTMLElement | null;
@@ -367,7 +376,7 @@ export async function mountAccountPage(
     if (naming && typed && typed.dataset.id === naming.id) naming.value = typed.value;
     el.innerHTML = `<div class="ap">${o.title === false ? '' : `<h1 ${cls('', c.title)}>${T('title')}</h1>`}
       <p class="ap-status" role="status" aria-live="polite"></p>
-      ${emailsSection(v)}${passwordSection(v)}${passkeysSection(v)}${imagesSection(v)}${langSection()}${signOutSection(v)}</div>`;
+      ${emailsSection(v)}${passwordSection(v)}${passkeysSection(v)}${imagesSection(v)}${langSection()}${signOutSection(v)}${versionLine()}</div>`;
     keepPassword(v);
     restoreFocus(focused);
   }

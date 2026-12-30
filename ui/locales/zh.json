@@ -89,6 +89,7 @@
   "lang.title": "语言",
   "lang.hint": "你的选择会随账户用于 descaps.ca 的所有应用和你的其他设备。",
   "lang.label": "语言",
+  "version": "版本：{date}（{version}）",
   "signout.title": "设备",
   "signout.hint": "设备丢失或借给了别人？让你的账户在所有设备和所有应用中退出登录，包括这台设备。",
   "signout.button": "在我所有的设备上退出登录",

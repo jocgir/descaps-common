@@ -89,6 +89,7 @@
   "lang.title": "Language",
   "lang.hint": "Your choice follows your account in every app of descaps.ca and on your other devices.",
   "lang.label": "Language",
+  "version": "Version of {date} ({version})",
   "signout.title": "Devices",
   "signout.hint": "A lost or borrowed device? Sign your account out of every device and every app, this one included.",
   "signout.button": "Sign out of all my devices",

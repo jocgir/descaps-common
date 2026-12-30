@@ -89,6 +89,7 @@
   "lang.title": "Langue",
   "lang.hint": "Votre choix suit votre compte dans toutes les applications de descaps.ca et sur vos autres appareils.",
   "lang.label": "Langue",
+  "version": "Version du {date} ({version})",
   "signout.title": "Appareils",
   "signout.hint": "Un appareil perdu ou prêté ? Déconnectez votre compte de tous les appareils et de toutes les applications, celui-ci compris.",
   "signout.button": "Me déconnecter de tous mes appareils",

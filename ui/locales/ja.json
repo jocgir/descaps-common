@@ -89,6 +89,7 @@
   "lang.title": "言語",
   "lang.hint": "選んだ言語はアカウントに保存され、descaps.ca のすべてのアプリとほかの端末で使われます。",
   "lang.label": "言語",
+  "version": "バージョン：{date}（{version}）",
   "signout.title": "端末",
   "signout.hint": "端末をなくしたり貸したりしましたか？この端末も含め、すべての端末とアプリからアカウントをログアウトします。",
   "signout.button": "すべての端末からログアウト",
