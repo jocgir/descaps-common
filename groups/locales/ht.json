@@ -81,6 +81,8 @@
   "account.passkeyNotAdded": "Nou pa t kapab ajoute kle aksè sa a. Eseye ankò.",
   "account.passkeyNameRequired": "Bay kle aksè sa a yon non",
   "account.passkeyNotFound": "Kle aksè sa a pa sou kont ou",
+  "account.passkeyLabel": "DesCaps – Koneksyon",
+  "account.passkeyAnyName": "Kle aksè",
   "mail.passkey.subject": "Yo ajoute yon kle aksè sou kont ou",
   "mail.passkey.intro": "Yo fenk ajoute yon kle aksè (figi, anprent dwèt, kle sekirite…) sou kont ou depi {app} ({host}). Li pèmèt konekte nan tout aplikasyon descaps.ca yo.",
   "mail.passkey.outro": "Si se pa ou menm: louvri « Kont mwen », retire kle aksè sa a, epi dekonekte sou tout aparèy ou yo. Konekte ankò, chanje modpas ou si ou genyen youn, epi verifye pa gen okenn adrès ni kle aksè ou pa rekonèt ki rete.",

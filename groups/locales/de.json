@@ -81,6 +81,8 @@
   "account.passkeyNotAdded": "Dieser Passkey konnte nicht hinzugefügt werden. Versuche es noch einmal.",
   "account.passkeyNameRequired": "Gib diesem Passkey einen Namen",
   "account.passkeyNotFound": "Dieser Passkey gehört nicht zu deinem Konto",
+  "account.passkeyLabel": "DesCaps – Anmeldung",
+  "account.passkeyAnyName": "Passkey",
   "mail.passkey.subject": "Deinem Konto wurde ein Passkey hinzugefügt",
   "mail.passkey.intro": "Deinem Konto wurde gerade über {app} ({host}) ein Passkey (Gesicht, Fingerabdruck, Sicherheitsschlüssel…) hinzugefügt. Damit kann man sich in allen Apps von descaps.ca anmelden.",
   "mail.passkey.outro": "Falls du das nicht warst: Öffne „Mein Konto“, entferne diesen Passkey und melde dich auf allen Geräten ab. Melde dich wieder an, ändere dein Passwort, falls du eines hast, und prüfe, dass keine unbekannte Adresse und kein unbekannter Passkey übrig ist.",

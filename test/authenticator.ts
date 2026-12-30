@@ -49,6 +49,12 @@ export interface Twist {
   userHandle?: string;
   /** Another passkey's id, with this one's signature. */
   id?: string;
+  /** It can be synced; it is synced; the model it says it is. */
+  syncable?: boolean;
+  synced?: boolean;
+  aaguid?: string;
+  /** Where it says it is: this very device, or another (a security key, a phone). */
+  attachment?: 'platform' | 'cross-platform';
   fmt?: string;
   attStmt?: Map<string, Cbor>;
 }
@@ -79,7 +85,8 @@ export class Authenticator {
     );
   }
   private async data(rpId: string, counter: number, t: Twist, more: Uint8Array = new Uint8Array()): Promise<Bytes> {
-    const flags = (t.present === false ? 0 : 1) | (t.verified === false ? 0 : 4) | (more.length ? 64 : 0);
+    const flags =
+      (t.present === false ? 0 : 1) | (t.verified === false ? 0 : 4) | (t.syncable ? 8 : 0) | (t.synced ? 16 : 0) | (more.length ? 64 : 0);
     const n = Buffer.alloc(4);
     n.writeUInt32BE(counter);
     return join(await sha(enc.encode(t.rpId ?? rpId)), Uint8Array.of(flags), n, more);
@@ -103,7 +110,12 @@ export class Authenticator {
       o.rp.id,
       key.counter,
       t,
-      join(new Uint8Array(16), Uint8Array.of(idBytes.length >> 8, idBytes.length & 255), idBytes, cose),
+      join(
+        new Uint8Array(Buffer.from((t.aaguid ?? '0'.repeat(32)).replaceAll('-', ''), 'hex')),
+        Uint8Array.of(idBytes.length >> 8, idBytes.length & 255),
+        idBytes,
+        cose,
+      ),
     );
     const attestation = cbor(
       new Map<string, Cbor>([
@@ -118,6 +130,7 @@ export class Authenticator {
       rawId: key.id,
       type: 'public-key',
       clientExtensionResults: {},
+      authenticatorAttachment: t.attachment ?? ('platform' as const),
       response: {
         clientDataJSON: b64u(this.client('webauthn.create', o.challenge, t)),
         attestationObject: b64u(attestation),

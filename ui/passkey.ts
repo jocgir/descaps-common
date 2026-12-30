@@ -11,7 +11,7 @@ import {
   startRegistration,
 } from '@simplewebauthn/browser';
 import { passkeySite } from '../accounts/passkeySite.ts';
-import type { PasskeyCreation, PasskeyRequest } from '../accounts/pageTypes.ts';
+import type { PasskeyCreation, PasskeyIdentity, PasskeyRequest } from '../accounts/pageTypes.ts';
 
 /** This browser can use passkeys, and this address is one they work at (a local run too: the server decides). */
 export const passkeysWork = (): boolean => browserSupportsWebAuthn() && !!passkeySite(location.href, true);
@@ -63,7 +63,39 @@ export async function forgetPasskey(id: string): Promise<void> {
   await sendSignal({ signalName: 'unknownCredential', rpID: site.rpId, credentialID: id }).catch(() => undefined);
 }
 
-/** What to call a passkey made on this device, for a start (an iPad says it is a Mac, but has a touch screen). */
+const NAMED = 'descaps-passkey-name';
+/** Whether this browser was not told this yet; it has been, from now on. Only a mark is kept. */
+async function firstTime(what: string): Promise<boolean> {
+  try {
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(what))),
+      mark = [...hash.slice(0, 9)].map(x => x.toString(16).padStart(2, '0')).join('');
+    const told = (localStorage.getItem(NAMED) ?? '').split(' ').filter(Boolean);
+    if (told.includes(mark)) return false;
+    localStorage.setItem(NAMED, [...told, mark].slice(-20).join(' '));
+    return true;
+  } catch {
+    return false; // not known: a name someone chose would be written over each time
+  }
+}
+/** Tells the browser how the account's passkeys are named now, so that those made under another name (or another address)
+ *  can be told apart. It reaches this account's passkeys only (rp.id and user handle), renames without removing anything,
+ *  and nothing says whether it was done. Once per browser and name: one the person chose since stays. Only through the browser's own function: an extension that puts its own in its
+ *  place may keep the passkey and a password in one entry, whose user name must not change. */
+export async function namePasskeys(who: PasskeyIdentity): Promise<void> {
+  const site = passkeySite(location.href, true),
+    signal = (globalThis.PublicKeyCredential as unknown as Record<string, unknown> | undefined)?.signalCurrentUserDetails;
+  if (!site || typeof signal !== 'function' || !Function.prototype.toString.call(signal).includes('[native code]')) return;
+  if (!(await firstTime(`${site.rpId} ${who.id} ${who.name}`))) return;
+  await sendSignal({
+    signalName: 'currentUserDetails',
+    rpID: site.rpId,
+    userID: who.id,
+    userName: who.name,
+    userDisplayName: who.displayName,
+  }).catch(() => undefined);
+}
+
+/** What this device is called, for a passkey that stays on it (an iPad says it is a Mac, but has a touch screen). */
 export function deviceName(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> = navigator): string {
   const ua = nav.userAgent;
   if (/Macintosh/.test(ua)) return nav.maxTouchPoints > 1 ? 'iPad' : 'Mac';

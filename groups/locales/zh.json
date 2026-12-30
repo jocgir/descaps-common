@@ -81,6 +81,8 @@
   "account.passkeyNotAdded": "无法添加此通行密钥，请重试。",
   "account.passkeyNameRequired": "请为此通行密钥命名",
   "account.passkeyNotFound": "此通行密钥不在你的账户中",
+  "account.passkeyLabel": "DesCaps – 登录",
+  "account.passkeyAnyName": "通行密钥",
   "mail.passkey.subject": "你的账户添加了一个通行密钥",
   "mail.passkey.intro": "刚刚通过 {app}（{host}）为你的账户添加了一个通行密钥（面容、指纹、安全密钥等）。它可以登录 descaps.ca 的所有应用。",
   "mail.passkey.outro": "如果不是你本人操作：请打开“我的账户”，移除此通行密钥，然后在所有设备上退出登录。重新登录后，如有密码请更改，并确认没有留下陌生的邮箱地址或通行密钥。",

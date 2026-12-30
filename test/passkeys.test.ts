@@ -15,6 +15,7 @@ import {
   accountApi,
   accountPasskeys,
   accountsConfig,
+  passkeyLabel,
   passkeySite,
   sessionAccount,
   setPassword,
@@ -132,11 +133,52 @@ test('what the browser is asked: a discoverable passkey, the person verified, no
   await b.add(a);
   const o = await b.call<PasskeyCreation>('/api/account/passkeys/options');
   const id = (await b.account())!.id;
-  assert.deepEqual(o.rp, { id: 'descaps.ca', name: 'descaps.ca' });
-  assert.deepEqual(o.user, { id: Buffer.from('signin:' + id).toString('base64url'), name: 'jo@x.test', displayName: 'jo@x.test' });
+  assert.deepEqual(o.rp, { id: 'descaps.ca', name: 'DesCaps – Sign-in' });
+  const name = 'DesCaps – Sign-in · jo@x.test';
+  assert.deepEqual(o.user, { id: Buffer.from('signin:' + id).toString('base64url'), name, displayName: name });
   assert.deepEqual(o.authenticatorSelection, { residentKey: 'required', requireResidentKey: true, userVerification: 'required' });
   assert.equal(o.attestation, 'none');
   assert.deepEqual(o.excludeCredentials, [{ type: 'public-key', id: a.passkeys[0].id, transports: ['internal', 'hybrid'] }]);
+});
+
+test('the name in a password manager: in the person’s language, with the address; what a passkey answers with never changes', async () => {
+  const { db, b, a } = setup();
+  await b.signIn('jo@x.test');
+  // Made before the names changed (« descaps.ca », the bare address): only the names differ.
+  const o = await b.call<PasskeyCreation>('/api/account/passkeys/options');
+  const old = { ...o, rp: { ...o.rp, name: 'descaps.ca' }, user: { ...o.user, name: 'jo@x.test', displayName: 'jo@x.test' } };
+  await b.call('/api/account/passkeys/add', { response: await a.create(old), name: 'iPhone' });
+  sql(db, "UPDATE accounts SET lang='fr'");
+  const v = await b.view();
+  assert.deepEqual(v.passkeyIdentity, {
+    label: 'DesCaps – Connexion',
+    id: a.passkeys[0].user,
+    name: 'DesCaps – Connexion · jo@x.test',
+    displayName: 'DesCaps – Connexion · jo@x.test',
+  });
+  assert.equal((await b.call<PasskeyCreation>('/api/account/passkeys/options')).rp.name, 'DesCaps – Connexion');
+  assert.equal((await b.use(a)).email, 'jo@x.test');
+  const labels = LANGS.map(passkeyLabel);
+  assert.ok(labels.every(l => /^DesCaps – ./.test(l)));
+});
+
+test('a new passkey is called after what keeps it, never after one device when it may be on several', async () => {
+  const { b } = setup();
+  await b.signIn('jo@x.test');
+  const add = async (t: Twist, device: unknown = 'iPhone') => {
+    const o = await b.call<PasskeyCreation>('/api/account/passkeys/options');
+    const a = new Authenticator(POTLUCK);
+    const v = await b.call<AccountPageView>('/api/account/passkeys/add', { response: await a.create(o, t), device });
+    assert.equal(v.addedPasskey!.id, a.passkeys[0].id);
+    return [v.passkeys.find(k => k.id === v.addedPasskey!.id)!.name, v.addedPasskey!.synced];
+  };
+  const onePassword = 'bada5566-a7aa-401f-bd96-45619a55120d';
+  assert.deepEqual(await add({ syncable: true, synced: true, aaguid: onePassword }), ['1Password', true]);
+  assert.deepEqual(await add({ syncable: true, aaguid: onePassword }), ['1Password', null], 'not synced yet: nothing is said');
+  assert.deepEqual(await add({ syncable: true, synced: true }), ['Passkey', true], 'an unknown manager');
+  assert.deepEqual(await add({}), ['iPhone', false], 'it cannot leave the device');
+  assert.deepEqual(await add({ attachment: 'cross-platform' }), ['Passkey', false], 'a security key is not this device');
+  assert.equal((await b.view()).addedPasskey, undefined);
 });
 
 test('a challenge works once, for its purpose and its account, before it expires', async () => {
@@ -540,7 +582,7 @@ test('a passkey is offered after a sign-in by code, once per account, never to o
   assert.equal((await again.signIn('jo@x.test')).offerPasskey, true);
   wait(db);
   assert.equal((await again.signIn('jo@x.test')).offerPasskey, true, 'until the page says it was shown');
-  assert.deepEqual(await again.call('/api/account/passkeys/offered'), { ok: true });
+  assert.deepEqual(await again.call('/api/account/passkeys/offered'), { ok: true, label: 'DesCaps – Sign-in' });
   wait(db);
   assert.equal((await again.signIn('jo@x.test')).offerPasskey, undefined);
   const c = browser(cfg, POTLUCK, '10.0.0.2');

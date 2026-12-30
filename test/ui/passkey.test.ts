@@ -94,7 +94,7 @@ async function signInForm(account?: string): Promise<{ in: (SignedIn & { email: 
     '/api/auth/code': () => ({ ok: true, created: false, offerPasskey: true }),
     '/api/auth/passkey-start': () => options,
     '/api/auth/passkey': () => ({ ok: true, created: false, email: 'jo@x.test' }),
-    '/api/account/passkeys/offered': () => ({ ok: true }),
+    '/api/account/passkeys/offered': () => ({ ok: true, label: 'DesCaps – Sign-in' }),
     '/api/account/passkeys/options': () => creation,
     '/api/account/passkeys/add': () => ({}),
   };
@@ -157,9 +157,10 @@ test('after a code, a passkey is offered; « Not now » goes on, and so does tak
   assert.equal(seen.in.length, 1, 'the person is signed in: the app is told');
 });
 
-test('the offer accepted: made, named after the device; given up, it can be tried again', async () => {
+test('the offer accepted: what it will be called, then made; given up, it can be tried again', async () => {
   const seen = await signInForm('/api/account');
   await byCode();
+  assert.match($('.si-offer')!.textContent!, /called “DesCaps – Sign-in”.*create a new entry/);
   dialog = async () => {
     throw Object.assign(new Error('no'), { name: 'NotAllowedError' });
   };
@@ -167,7 +168,7 @@ test('the offer accepted: made, named after the device; given up, it can be trie
   assert.match($('.si-offer .ap-error')!.textContent!, /No passkey was added/);
   dialog = passkey;
   await click('[data-si=offer-yes]');
-  assert.equal((posts.at(-1)!.body as { name: string }).name, 'iPhone');
+  assert.equal((posts.at(-1)!.body as { device: string }).device, 'iPhone');
   assert.equal(seen.in.length, 1);
 });
 
@@ -191,6 +192,12 @@ test('nothing is offered without the account route, on a device that cannot, or 
 // ---------- « My account » ----------
 
 const key = { id: 'k1', name: '<b>Phone</b>', created: '2026-12-01T12:00:00Z', used: null as string | null };
+const identity = {
+  label: 'DesCaps – Sign-in',
+  id: 'c2lnbmlu',
+  name: 'DesCaps – Sign-in · jo@x.test',
+  displayName: 'DesCaps – Sign-in · jo@x.test',
+};
 const view = (o: Partial<AccountPageView> = {}): AccountPageView => ({
   app: 'potluck',
   emails: [{ email: 'jo@x.test', primary: true }],
@@ -201,6 +208,7 @@ const view = (o: Partial<AccountPageView> = {}): AccountPageView => ({
   passwordMax: 200,
   passkeys: [key],
   passkeysHere: true,
+  passkeyIdentity: identity,
   maxPasskeys: 10,
   lang: 'en',
   images: [],
@@ -210,15 +218,18 @@ const view = (o: Partial<AccountPageView> = {}): AccountPageView => ({
   here: null,
   ...o,
 });
+let madeSynced: boolean | null = true;
 async function accountPage(v: AccountPageView, confirm = () => true): Promise<void> {
   answers = {
     '/api/account': () => v,
     '/api/account/passkeys/options': () => creation,
-    '/api/account/passkeys/add': () => view({ passkeys: [key, { ...key, id: 'k2', name: 'New' }] }),
+    '/api/account/passkeys/add': () =>
+      view({ passkeys: [key, { ...key, id: 'k2', name: '1Password' }], addedPasskey: { id: 'k2', synced: madeSynced } }),
     '/api/account/passkeys/rename': () => view({ passkeys: [{ ...key, name: 'Old' }] }),
     '/api/account/passkeys/remove': () => view({ passkeys: [] }),
   };
   toDestroy = (await mountAccountPage(el, { api: '/api/account', lang: 'en', request, confirm })).destroy;
+  await settle();
 }
 const section = () => $<HTMLElement>('[aria-labelledby=ap-h-passkeys]');
 
@@ -229,22 +240,90 @@ test('« My account » lists passkeys, their names escaped, and says they stay w
   assert.match($<HTMLElement>('[aria-labelledby=ap-h-out]')!.textContent!, /passkeys stay/);
 });
 
-test('added under the name asked for; a device that already has one says so, and the form stays', async () => {
+test('before a passkey is made: its name, and a new entry for it; given up or already there, it can be tried again', async () => {
   await accountPage(view());
   await click('[data-ap=add-passkey]');
-  assert.equal($('#ap-passkey-name')!.value, 'iPhone');
-  $('#ap-passkey-name')!.value = 'Mine';
+  assert.match($('.ap-before')!.textContent!, /called “DesCaps – Sign-in”.*“descaps\.ca”.*create a new entry/);
+  assert.equal(document.activeElement?.id, 'ap-before-title');
+  assert.deepEqual(posts, [], 'nothing is made yet');
+  await click('[data-ap=cancel-passkey]');
+  assert.equal($('.ap-before'), null);
+  assert.equal(document.activeElement?.getAttribute('data-ap'), 'add-passkey');
+  await click('[data-ap=add-passkey]');
   dialog = async () => {
     throw Object.assign(new Error('no'), { name: 'InvalidStateError' });
   };
-  await click('form[data-ap=name-passkey] button[type=submit]');
-  assert.match($('[data-ap-err=passkeys]')!.textContent!, /already has a passkey/);
-  assert.equal($('#ap-passkey-name')!.value, 'Mine');
+  await click('[data-ap=make-passkey]');
+  assert.match($('[data-ap-err=passkeys]')!.textContent!, /already a passkey/);
   dialog = passkey;
-  await click('form[data-ap=name-passkey] button[type=submit]');
-  assert.equal((posts.at(-1)!.body as { name: string }).name, 'Mine');
-  assert.equal($('#ap-passkey-name'), null);
+  await click('[data-ap=make-passkey]');
+  assert.equal((posts.at(-1)!.body as { device: string }).device, 'iPhone');
+  assert.equal($('.ap-before'), null);
   assert.equal(section()!.querySelectorAll('li').length, 2);
+});
+
+test('a passkey just added says whether it is synced, when that is known; the others say nothing', async () => {
+  const says = async (synced: boolean | null) => {
+    madeSynced = synced;
+    await accountPage(view());
+    await click('[data-ap=add-passkey]');
+    await click('[data-ap=make-passkey]');
+    const [first, second] = [...section()!.querySelectorAll('li')].map(li => li.textContent!);
+    assert.doesNotMatch(first, /ynced/);
+    toDestroy!();
+    return second;
+  };
+  assert.match(await says(true), /Synced: it also works/);
+  assert.match(await says(false), /Not synced: it stays/);
+  assert.doesNotMatch(await says(null), /ynced/);
+});
+
+test('Pissenlit’s locked categories are only spoken of in Pissenlit', async () => {
+  await accountPage(view());
+  assert.doesNotMatch(section()!.textContent!, /Pissenlit/i);
+  assert.match(section()!.textContent!, /Find it in your password manager.*site descaps\.ca.*Don't delete/);
+  toDestroy!();
+  await accountPage(view({ app: 'pissenlit' }));
+  assert.match(section()!.textContent!, /don't open Pissenlit's locked categories/);
+  assert.match(section()!.textContent!, /pissenlit\.descaps\.ca opens the garden/);
+  toDestroy!();
+  await accountPage(view({ passkeys: [], passkeyIdentity: undefined }));
+  assert.equal($('.ap-which'), null, 'nothing to find');
+});
+
+test('the browser is told once how the account’s passkeys are named, through its own function only', async () => {
+  const told: unknown[] = [];
+  const tell = async (o: unknown): Promise<void> => void told.push(o);
+  const set = (f: unknown) => Object.assign(FakePublicKeyCredential, { signalCurrentUserDetails: f });
+  const kept = new Map<string, string>();
+  Object.assign(globalThis, {
+    localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) },
+  });
+  try {
+    set(tell); // an extension's own
+    await accountPage(view());
+    assert.deepEqual(told, []);
+    toDestroy!();
+    set(tell.bind(null)); // reads as the browser's
+    await accountPage(view({ passkeys: [] }));
+    assert.deepEqual(told, [], 'no passkey, nothing to name');
+    toDestroy!();
+    await accountPage(view());
+    await click('[data-ap=rename-passkey]');
+    $('#ap-passkey-name')!.value = 'Old';
+    await click('form[data-ap=name-passkey] button[type=submit]');
+    assert.deepEqual(told, [{ rpId: 'descaps.ca', userId: identity.id, name: identity.name, displayName: identity.displayName }]);
+    toDestroy!();
+    await accountPage(view());
+    assert.equal(told.length, 1, 'a name chosen since is left alone');
+    assert.ok(![...kept.values()].join().includes('jo@'), 'the address is not kept');
+    toDestroy!();
+    await accountPage(view({ passkeyIdentity: { ...identity, name: 'DesCaps – Sign-in · new@x.test' } }));
+    assert.equal(told.length, 2, 'another address is another name');
+  } finally {
+    set(undefined);
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
 });
 
 test('renamed in place, or not; removed only once confirmed', async () => {

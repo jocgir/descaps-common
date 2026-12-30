@@ -8,6 +8,10 @@ export const ACCOUNT_PAGE_CSS = `
 :where(.ap-row) {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 :where(.ap-addr) {font-weight:600;overflow-wrap:anywhere;margin-inline-end:auto}
 :where(.ap-when) {flex-basis:100%;margin:0}
+:where(.ap-which) {margin-block:.75rem}
+:where(.ap-which summary) {cursor:pointer;padding-block:.35rem}
+:where(.ap-before) {margin-block:.75rem}
+:where(.ap-before .ap-inline) {padding-top:.6rem}
 :where(.ap-tag) {font-size:.8em;padding:.1em .6em;border-radius:999px;border:1px solid var(--ap-line,color-mix(in srgb,currentColor 25%,transparent))}
 :where(.ap-inline) {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 :where(.ap-inline input) {flex:1 1 12rem;min-width:0}

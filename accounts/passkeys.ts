@@ -10,7 +10,7 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { refuse, now, clip } from '../groups/utils.ts';
 import { message } from '../groups/messages.ts';
-import type { Lang } from '../i18n/index.ts';
+import { pickLang, type Lang } from '../i18n/index.ts';
 import { sha256, randomToken } from './crypto.ts';
 import { throttle, uncount } from './codes.ts';
 import { canBeTold, noticeAudience } from './notices.ts';
@@ -18,9 +18,9 @@ import { needConfirmedEmail } from './accounts.ts';
 import { mailText, type Mail } from './mail.ts';
 import { passkeySite, type PasskeySite } from './passkeySite.ts';
 import type { AccountsConfig } from './config.ts';
-import type { PasskeyCreation, PasskeyRequest, PasskeyView } from './pageTypes.ts';
+import type { AddedPasskey, PasskeyCreation, PasskeyIdentity, PasskeyRequest, PasskeyView } from './pageTypes.ts';
 
-export type { PasskeyCreation, PasskeyRequest, PasskeyView } from './pageTypes.ts';
+export type { AddedPasskey, PasskeyCreation, PasskeyIdentity, PasskeyRequest, PasskeyView } from './pageTypes.ts';
 export { PASSKEY_ORIGINS, PASSKEY_RP_ID, passkeySite, type PasskeySite } from './passkeySite.ts';
 
 /** Passkeys per account. */
@@ -182,6 +182,17 @@ export async function accountPasskeys(db: D1Database, accountId: string): Promis
   ).results;
 }
 
+/** What a password manager's entry is called, in the person's language: told apart at a glance from an app's own passkeys
+ *  (« Pissenlit – Jardin »). */
+export const passkeyLabel = (lang: Lang): string => message('account.passkeyLabel', {}, lang);
+/** How an account's passkeys are named. Managers differ on which of the names they show, and some show only one: each has
+ *  the label, and the address, for whoever has several accounts. The id never changes: it is what a passkey answers with. */
+export const passkeyIdentity = (accountId: string, email: string, lang: Lang): PasskeyIdentity => {
+  const label = passkeyLabel(lang),
+    name = `${label} · ${email}`;
+  return { label, id: b64url(userHandle(accountId)), name, displayName: name };
+};
+
 /** What the browser needs to make a passkey for a signed-in account. */
 export async function startAddPasskey(cfg: AccountsConfig, req: Request, accountId: string): Promise<PasskeyCreation> {
   const { db } = cfg,
@@ -197,10 +208,11 @@ export async function startAddPasskey(cfg: AccountsConfig, req: Request, account
   if (have.length >= MAX_PASSKEYS) refuse(400, 'account.tooManyPasskeys', { max: MAX_PASSKEYS });
   await canTellPasskey(cfg, accountId, false); // before the device makes a passkey that would be refused
   await throttle(db, 'pkadd:' + accountId, PASSKEY_LIMITS.addPerAccount, PASSKEY_LIMITS.addWindowMs, 'account.tooManyPasskeyTries');
+  const { label, ...user } = passkeyIdentity(accountId, email, await langOfAccount(db, accountId, req));
   return {
     challenge: await newChallenge(db, 'add', accountId),
-    rp: { id: site.rpId, name: PASSKEY_RP_NAME },
-    user: { id: b64url(userHandle(accountId)), name: email, displayName: email },
+    rp: { id: site.rpId, name: label },
+    user,
     pubKeyCredParams: ALGORITHMS.map(alg => ({ type: 'public-key', alg })),
     authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
     excludeCredentials: have.map(k => ({
@@ -212,26 +224,48 @@ export async function startAddPasskey(cfg: AccountsConfig, req: Request, account
     timeout: PASSKEY_MINUTES * 60000,
   };
 }
-/** The name systems show beside the passkey. */
-export const PASSKEY_RP_NAME = 'descaps.ca';
+/** The page's language: this browser's choice, else the account's. */
+export const langOfAccount = async (db: D1Database, accountId: string, req: Request): Promise<Lang> =>
+  pickLang(req, (await db.prepare('SELECT lang FROM accounts WHERE id=?').bind(accountId).first<{ lang: string | null }>())?.lang);
+
+/** The password managers that sync, by the model their passkeys give (AAGUID). Nothing proves it: it only suggests a name. */
+const MANAGERS: Readonly<Record<string, string>> = {
+  'fbfc3007-154e-4ecc-8c0b-6e020557d7bd': 'Apple',
+  'dd4ec289-e01d-41c9-bb89-70fa845d4bf2': 'Apple',
+  'ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4': 'Google',
+  'd3452668-01fd-4c12-926c-83a4204853aa': 'Microsoft',
+  'bada5566-a7aa-401f-bd96-45619a55120d': '1Password',
+  'd548826e-79b4-db40-a3d8-11116f7e8349': 'Bitwarden',
+  '531126d6-e717-415c-9320-3d9aa6981239': 'Dashlane',
+  '0ea242b4-43c4-4a1b-8b17-dd6d0b6baec6': 'Keeper',
+  'b78a0a55-6ef8-d246-a042-ba0f6d55050c': 'LastPass',
+  'b84e4048-15dc-4dd0-8640-f4f60813c8af': 'NordPass',
+  '50726f74-6f6e-5061-7373-50726f746f6e': 'Proton Pass',
+  '53414d53-554e-4700-0000-000000000000': 'Samsung Pass',
+};
+/** What to call a new passkey: the manager that keeps it, or the device it cannot leave; never a device for one that may
+ *  be on several. */
+const suggestedName = (o: { aaguid: string; bound: boolean; onDevice: boolean; device: unknown }): string | null =>
+  o.bound ? (o.onDevice ? cleanName(o.device) : null) : (MANAGERS[o.aaguid] ?? null);
 
 /** A passkey's name, on one line. */
 const cleanName = (raw: unknown): string | null => clip(text(raw).replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' '), PASSKEY_NAME_MAX);
 
-/** The new passkey: checked, then kept for the account. Returns its id. `session`: the session that asks (its hash), which
+/** The new passkey: checked, then kept for the account. `name`: the one the person gave, if any; else one is found,
+ *  `device` being what the page calls this device. `session`: the session that asks (its hash), which
  *  must still be open: resetting the password meanwhile ends it, and removes the passkeys. */
 export async function finishAddPasskey(
   cfg: AccountsConfig,
   req: Request,
   accountId: string,
-  o: { response: unknown; name: unknown; session: string },
-): Promise<string> {
+  o: { response: unknown; name?: unknown; device?: unknown; session: string },
+): Promise<AddedPasskey> {
   const { db } = cfg,
     site = siteOf(cfg, req);
   const expectedChallenge = await useChallenge(db, 'add', accountId, o.response);
   await needConfirmedEmail(db, accountId);
   const response = o.response as RegistrationResponseJSON;
-  let credential: { id: string; publicKey: Uint8Array; counter: number };
+  let credential: { id: string; publicKey: Uint8Array; counter: number }, aaguid: string, bound: boolean, backedUp: boolean;
   try {
     const [{ verifyRegistrationResponse }, { decodeAttestationObject }] = await Promise.all([
       import('@simplewebauthn/server'),
@@ -251,6 +285,9 @@ export async function finishAddPasskey(
     });
     if (!r.verified) return refuse(400, 'account.passkeyNotAdded');
     credential = r.registrationInfo.credential;
+    aaguid = r.registrationInfo.aaguid;
+    bound = r.registrationInfo.credentialDeviceType === 'singleDevice';
+    backedUp = r.registrationInfo.credentialBackedUp;
   } catch (e) {
     console.log('Passkey not added:', (e as Error).message);
     return refuse(400, 'account.passkeyNotAdded');
@@ -259,6 +296,10 @@ export async function finishAddPasskey(
   const transports = Array.isArray(response.response.transports)
     ? response.response.transports.filter(t => /^[a-z-]{1,20}$/.test(text(t))).slice(0, 8)
     : [];
+  const name =
+    cleanName(o.name) ??
+    suggestedName({ aaguid, bound, onDevice: response.authenticatorAttachment === 'platform', device: o.device }) ??
+    message('account.passkeyAnyName', {}, await langOfAccount(db, accountId, req));
   // One statement: neither the limit nor another account's passkey can be passed over by requests sent at once.
   const r = await db
     .prepare(
@@ -270,7 +311,7 @@ export async function finishAddPasskey(
     .bind(
       credential.id,
       accountId,
-      cleanName(o.name) ?? PASSKEY_RP_NAME,
+      name,
       b64url(credential.publicKey),
       credential.counter,
       transports.join(',') || null,
@@ -283,7 +324,7 @@ export async function finishAddPasskey(
     if (takeBack.length) await db.batch(takeBack);
     refuse(400, 'account.passkeyNotAdded');
   }
-  return credential.id;
+  return { id: credential.id, synced: bound ? false : backedUp || null };
 }
 export async function renamePasskey(db: D1Database, accountId: string, id: unknown, name: unknown): Promise<void> {
   const n = cleanName(name) ?? refuse(400, 'account.passkeyNameRequired');
