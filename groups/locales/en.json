@@ -69,6 +69,8 @@
   "account.passwordPwned": "This password appears in known data breaches: attackers try it first. Choose another one.",
   "account.signInRequired": "Sign in to continue.",
   "account.langInvalid": "Unknown language",
+  "account.birthDateInvalid": "This date of birth is not valid",
+  "account.birthDateFuture": "The date of birth cannot be in the future",
   "account.imageTooBig": "This image is too large (at most {kb} KB)",
   "account.imageType": "This image is not in an accepted format",
   "account.tooManyImages": "An account has at most {max} images. Remove one first.",

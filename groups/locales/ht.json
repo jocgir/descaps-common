@@ -69,6 +69,8 @@
   "account.passwordPwned": "Modpas sa a parèt nan fuit done moun konnen: pirat yo eseye l anvan. Chwazi yon lòt.",
   "account.signInRequired": "Konekte pou kontinye.",
   "account.langInvalid": "Lang nou pa konnen",
+  "account.birthDateInvalid": "Dat nesans sa a pa valab",
+  "account.birthDateFuture": "Dat nesans lan pa ka nan lavni",
   "account.imageTooBig": "Imaj sa a twò lou (pi plis {kb} Ko)",
   "account.imageType": "Imaj sa a pa nan yon fòma nou aksepte",
   "account.tooManyImages": "Yon kont gen pi plis {max} imaj. Retire youn anvan.",

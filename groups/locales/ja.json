@@ -69,6 +69,8 @@
   "account.passwordPwned": "このパスワードは既知のデータ漏えいに含まれています。攻撃者が最初に試すものです。別のパスワードを選んでください。",
   "account.signInRequired": "続けるにはログインしてください。",
   "account.langInvalid": "不明な言語です",
+  "account.birthDateInvalid": "この生年月日は正しくありません",
+  "account.birthDateFuture": "生年月日に未来の日付は指定できません",
   "account.imageTooBig": "この画像は大きすぎます（最大 {kb} KB）",
   "account.imageType": "この画像は対応していない形式です",
   "account.tooManyImages": "1つのアカウントに登録できる画像は最大 {max} 枚です。先に1枚削除してください。",

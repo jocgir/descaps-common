@@ -69,6 +69,8 @@
   "account.passwordPwned": "Esta senha aparece em vazamentos de dados conhecidos: os invasores a testam primeiro. Escolha outra.",
   "account.signInRequired": "Entre para continuar.",
   "account.langInvalid": "Idioma desconhecido",
+  "account.birthDateInvalid": "Esta data de nascimento não é válida",
+  "account.birthDateFuture": "A data de nascimento não pode estar no futuro",
   "account.imageTooBig": "Esta imagem é pesada demais (no máximo {kb} KB)",
   "account.imageType": "Esta imagem não está num formato aceito",
   "account.tooManyImages": "Uma conta tem no máximo {max} imagens. Remova uma primeiro.",

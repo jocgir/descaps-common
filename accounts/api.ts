@@ -1,6 +1,6 @@
 // The server side of « My account », the same in every app: one handler each app mounts under its own route (e.g.
 // /api/account), whatever its router. It covers the account's addresses (add, confirm, make primary, remove), its
-// password (set or change), its language, its images and « the image used here », and « Sign out of all my devices ».
+// password (set or change), its date of birth, its language, its images and « the image used here », and « Sign out of all my devices ».
 // The app only gives its id, how it emails a code (its own frame), and where images are served.
 //
 // Routes, relative to the mount point (bodies are JSON; every answer but an image is the page's view, AccountPageView):
@@ -11,6 +11,7 @@
 //   POST /emails/remove       { email }
 //   POST /password            { current?, password }   the account's other sessions end
 //   POST /lang                { lang }         null forgets it
+//   POST /birth-date          { date }         YYYY-MM-DD; null erases it
 //   POST /images              { data }         a data: URL (WebP, 256 px)
 //   POST /images/default      { id }
 //   POST /images/here         { id }           null: this app follows the default again
@@ -35,6 +36,7 @@ import { needOwnPage } from './origin.ts';
 import { needsEmail } from './membership.ts';
 import { PASSWORD_MIN, PASSWORD_MAX } from './passwordRules.ts';
 import { MAX_IMAGES, accountImages, addImage, chooseAppImage, removeImage, serveImage, setDefaultImage } from './images.ts';
+import { ownBirthDate, setBirthDate } from './birthDate.ts';
 import { sendAccountMail, type Mail } from './mail.ts';
 import { addressMail, canBeTold, changeLimit, noticeAudience, type Told } from './notices.ts';
 import {
@@ -84,12 +86,13 @@ export async function accountPageView(
   imageBase: string,
   req?: Request,
 ): Promise<AccountPageView> {
-  const [e, images, need, row, passkeys] = await Promise.all([
+  const [e, images, need, row, passkeys, birthDate] = await Promise.all([
     accountEmails(cfg.db, accountId),
     accountImages(cfg.db, accountId, app, imageBase),
     needsEmail(cfg.db, accountId),
     cfg.db.prepare('SELECT lang FROM accounts WHERE id=?').bind(accountId).first<{ lang: string | null }>(),
     accountPasskeys(cfg.db, accountId),
+    ownBirthDate(cfg.db, accountId),
   ]);
   return {
     ...e,
@@ -99,6 +102,7 @@ export async function accountPageView(
     maxPasskeys: MAX_PASSKEYS,
     needsEmail: need,
     lang: isLang(row?.lang) ? row.lang : null,
+    ...(birthDate === undefined ? {} : { birthDate }),
     app,
     maxImages: MAX_IMAGES,
     passwordMin: PASSWORD_MIN,
@@ -209,6 +213,7 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
     '/emails/remove',
     '/password',
     '/lang',
+    '/birth-date',
     '/images',
     '/images/default',
     '/images/here',
@@ -266,6 +271,9 @@ export async function accountApi(cfg: AccountsConfig, req: Request, o: AccountAp
     case '/lang':
       if (b.lang != null && !isLang(b.lang)) refuse(400, 'account.langInvalid');
       await setAccountLang(cfg.db, a.id, (b.lang as Lang | null) ?? null);
+      break;
+    case '/birth-date':
+      await setBirthDate(cfg.db, a.id, b.date);
       break;
     case '/images':
       await addImage(cfg.db, a.id, b.data);

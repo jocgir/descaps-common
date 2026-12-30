@@ -554,9 +554,9 @@ test('migration 0004 on a database that has data: nothing is lost, and it ends a
   const old = new DatabaseSync(':memory:');
   // The schema before 2.11.0: schema.sql without what the migration adds.
   const before = readFileSync(root + 'schema.sql', 'utf8')
-    .replace(/,( *-- the default image[^\n]*)\n\s*passkey_asked TEXT[^\n]*/, '$1')
+    .replace(/,( *-- the default image[^\n]*)\n\s*passkey_asked TEXT[^\n]*\n\s*birth_date TEXT[^\n]*/, '$1')
     .replace(/CREATE TABLE IF NOT EXISTS (account_passkeys|passkey_challenges)[\s\S]*?\n\);\nCREATE INDEX[^\n]*\n/g, '');
-  assert.ok(!/passkey_asked|account_passkeys \(|passkey_challenges \(/.test(before));
+  assert.ok(!/birth_date|passkey_asked|account_passkeys \(|passkey_challenges \(/.test(before));
   old.exec(before);
   const T = '2026-12-01T00:00:00.000Z';
   old.exec(`INSERT INTO accounts (id,email,created,lang,pw_hash,pw_salt,pw_iter,pw_ver,image_id) VALUES
@@ -578,6 +578,7 @@ test('migration 0004 on a database that has data: nothing is lost, and it ends a
     was[0].map(r => ({ ...r, passkey_asked: null })),
   );
   assert.deepEqual(rest, was.slice(1));
+  old.exec(readFileSync(root + 'migrations/0005-birth-date.sql', 'utf8')); // what came after, for schema.sql's sake
   const fresh = memoryD1();
   for (const t of ['accounts', 'account_passkeys', 'passkey_challenges'])
     for (const q of [`pragma_table_info('${t}')`, `pragma_index_list('${t}')`, `pragma_foreign_key_list('${t}')`])

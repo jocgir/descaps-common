@@ -1,7 +1,7 @@
 // « My account », the same page in every app of descaps.ca, drawn in the app's own look: the app gives the element,
 // the route its server mounted accountApi() on, the page's language and its CSS classes (buttons, cards, fields…).
 // It covers the account's addresses (add and confirm by a code, make primary, remove), its password (set or change,
-// with the strength hint; the form is in the page only once asked for), its passkeys (add, rename, remove), its language (the app's language menu), its
+// with the strength hint; the form is in the page only once asked for), its passkeys (add, rename, remove), its date of birth (optional, private), its language (the app's language menu), its
 // images (up to 6, made 256-pixel WebP in the browser; one default; « the image used here » for this app) and « Sign
 // out of all my devices ».
 //
@@ -262,6 +262,24 @@ export async function mountAccountPage(
     el.querySelector<HTMLElement>(id ? `[data-ap="rename-passkey"][data-id="${CSS.escape(id)}"]` : '[data-ap="add-passkey"]')?.focus();
   }
 
+  /** This device's day, YYYY-MM-DD: the date field goes no further. The server decides. */
+  const today = (): string => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  };
+  /** The date of birth, unless the server's database cannot keep one yet. */
+  const birthSection = (v: AccountPageView): string =>
+    v.birthDate === undefined
+      ? ''
+      : `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-birth"><h2 id="ap-h-birth" ${cls('', c.heading)}>${T('birth.title')}</h2>
+    <p ${cls('', c.hint)}>${T('birth.hint')}</p>
+    <p ${cls('', c.hint)}>${T('birth.private')}</p>
+    <form data-ap="birth" novalidate><div class="ap-field"><div class="ap-inline"><label class="ap-sr" for="ap-birth">${T('birth.title')}</label>
+      <input id="ap-birth" ${cls('', c.input)} type="date" autocomplete="bday" min="1900-01-01" max="${today()}" value="${esc(v.birthDate)}" required>
+      <button type="submit" id="ap-birth-save" ${cls('', c.button)}>${T('manage.save')}</button>
+      ${v.birthDate ? `<button type="button" ${cls('', c.secondary)} data-ap="erase-birth">${T('birth.erase')}</button>` : ''}</div></div>
+      <p ${cls('ap-error', c.error)} role="alert"></p></form></section>`;
+
   const langSection =
     (): string => `<section ${cls('ap-section', c.section)} aria-labelledby="ap-h-lang"><h2 id="ap-h-lang" ${cls('', c.heading)}>${T('lang.title')}</h2>
     <p ${cls('', c.hint)}>${T('lang.hint')}</p>
@@ -346,7 +364,7 @@ export async function mountAccountPage(
     if (naming && typed && typed.dataset.id === (naming.id ?? '')) naming.value = typed.value;
     el.innerHTML = `<div class="ap">${o.title === false ? '' : `<h1 ${cls('', c.title)}>${T('title')}</h1>`}
       <p class="ap-status" role="status" aria-live="polite"></p>
-      ${emailsSection(v)}${passwordSection(v)}${passkeysSection(v)}${imagesSection(v)}${langSection()}${signOutSection(v)}</div>`;
+      ${emailsSection(v)}${passwordSection(v)}${passkeysSection(v)}${birthSection(v)}${imagesSection(v)}${langSection()}${signOutSection(v)}</div>`;
     keepPassword(v);
     restoreFocus(focused);
   }
@@ -435,6 +453,9 @@ export async function mountAccountPage(
           errOf('passkeys'),
         );
         break;
+      case 'erase-birth':
+        void act(b, async () => show(await post('/birth-date', { date: null }), accountText(o.lang, 'birth.erased')));
+        break;
       case 'use-here':
         void act(
           b,
@@ -494,6 +515,10 @@ export async function mountAccountPage(
           devCodes.delete(email);
           show(v, accountText(o.lang, 'emails.confirmed', { email }));
         });
+        break;
+      case 'birth':
+        // An unfinished date reads as '': the server refuses it, and what was kept stays.
+        void act(f, async () => show(await post('/birth-date', { date: field('#ap-birth') }), accountText(o.lang, 'birth.saved')));
         break;
       case 'name-passkey':
         void act(
