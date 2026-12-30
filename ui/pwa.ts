@@ -94,6 +94,16 @@ function versionOf(worker: ServiceWorker): Promise<string | undefined> {
   });
 }
 
+/** The version that « Reload » last asked for in this tab, by a mere reload. */
+function tried(version?: string): string | null {
+  try {
+    if (version !== undefined) sessionStorage.setItem('pwa-tried', version);
+    return sessionStorage.getItem('pwa-tried');
+  } catch {
+    return null;
+  }
+}
+
 const CHECK_EVERY = 30 * 60 * 1000;
 
 /** Starts the installable app's page side: call once, when the page knows its language. */
@@ -137,27 +147,41 @@ export function startPwa(options: PwaOptions): PwaHandle {
 
   let reg: ServiceWorkerRegistration | null = null;
   let applying = false,
-    direct = false, // reloading is enough to get the version that waits
     lastCheck = Date.now();
   const sw = 'serviceWorker' in navigator && isSecureContext && options.worker !== false ? navigator.serviceWorker : null;
-  const reload = (): void => {
-    applying = true;
-    const waiting = reg?.waiting;
-    if (waiting && !direct) waiting.postMessage({ type: 'SKIP_WAITING' });
-    else location.reload();
+  // The versions the workers said: a worker's never changes.
+  const said = new Map<ServiceWorker, Promise<string | undefined>>();
+  const ask = (w: ServiceWorker | null | undefined): Promise<string | undefined> => {
+    if (!w) return Promise.resolve(undefined);
+    if (!said.has(w)) said.set(w, versionOf(w));
+    return said.get(w)!;
   };
-  bar.querySelector('.pwa-reload')!.addEventListener('click', reload);
+  // « Reload »: the worker in charge gives the version that waits (pwa/sw.js), and the other tabs notice nothing. When it
+  // cannot (it is from before 2.17.0, or a first reload did not give that version), the new one must take over.
+  const reload = async (): Promise<void> => {
+    const waiting = reg?.waiting;
+    if (!waiting) return location.reload();
+    const [next, inCharge] = await Promise.all([ask(waiting), ask(reg?.active)]);
+    if (next && inCharge && tried() !== next) {
+      tried(next);
+      return location.reload();
+    }
+    applying = true;
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+  };
+  bar.querySelector('.pwa-reload')!.addEventListener('click', () => void reload());
   bar.querySelector('.pwa-later')!.addEventListener('click', () => {
     bar.hidden = true;
   });
 
   const version = appVersion(doc)?.version;
+  if (version && tried() === version) tried('');
   // A worker waits. This page may already be its version (the worker in charge gives the newest page): nothing to say then.
-  // Otherwise the page is in use: ask. A worker in charge from before 2.17.0 gives its own page: the new one must take over.
+  // Otherwise the page is in use: ask.
   const offer = async (w: ServiceWorker): Promise<void> => {
-    const [next, inCharge] = await Promise.all([versionOf(w), sw?.controller ? versionOf(sw.controller) : undefined]);
+    void ask(reg?.active); // for the button
+    const next = await ask(w);
     if (reg?.waiting !== w) return; // another one came, or it took over: their events say what to do
-    direct = !!next && !!inCharge;
     bar.hidden = !!version && next === version;
   };
   const watch = (w: ServiceWorker | null): void => {
@@ -172,7 +196,7 @@ export function startPwa(options: PwaOptions): PwaHandle {
   const changed = async (): Promise<void> => {
     if (applying) return location.reload();
     const now = sw?.controller;
-    bar.hidden = !!now && !!version && (await versionOf(now)) === version;
+    bar.hidden = !!now && !!version && (await ask(now)) === version;
     tidy();
   };
   // The worker asks which version each tab runs.

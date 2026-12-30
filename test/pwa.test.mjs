@@ -424,6 +424,64 @@ test('tidying never touches the files of a version that is on its way, and remov
   assert.ok(!(await kept()));
 });
 
+test('another version arrives while the tabs are asked: nothing is removed', async () => {
+  const { reg, windows, v1 } = await twoWorkers();
+  windows.push({
+    postMessage(data, ports) {
+      reg.waiting = fakePeer('v2');
+      ports[0].postMessage({ version: 'v1' });
+    },
+  });
+  await v1.message({ type: 'PWA_TIDY' });
+  assert.ok(await v1.caches.has('test-shell-v2'));
+});
+
+test('taking over with tabs open does not wait for their answers', async () => {
+  const { windows, v2 } = await twoWorkers();
+  windows.push(fakePeer(undefined));
+  const start = Date.now();
+  await v2.activate();
+  assert.ok(Date.now() - start < 1000);
+  assert.ok(v2.claimed);
+});
+
+test('a waiting worker that says nothing is waited for once, not at every page', async () => {
+  const { reg, v1 } = await twoWorkers();
+  reg.waiting = fakePeer(undefined);
+  await open(v1);
+  await open(v1);
+  assert.equal(reg.waiting.messages.length, 1);
+});
+
+test('back to the version in charge, or a browser that fails to say what waits: the page still opens', async () => {
+  const { reg, v1 } = await twoWorkers();
+  await (await v1.caches.open('test-shell-v1')).delete('/');
+  await (await v1.caches.open('test-shell-v1')).put('/', new Response('in charge'));
+  reg.waiting = fakePeer('v1');
+  assert.equal(await open(v1), 'in charge');
+  Object.defineProperty(reg, 'waiting', {
+    get() {
+      throw new Error('no');
+    },
+  });
+  assert.equal(await open(v1), 'in charge');
+});
+
+test('a page kept by another version in place of a script is not answered', async () => {
+  const { v1, v2 } = await twoWorkers();
+  await (await v1.caches.open('test-shell-v1')).put('/chunks/fr-v1.js', html());
+  assert.equal(await text(await v2.fetch('/chunks/fr-v1.js')), 'v2 /chunks/fr-v1.js', 'the network');
+});
+
+test('an install whose shell was removed meanwhile fails, to be tried again', async () => {
+  const sw = version('v1');
+  const has = sw.caches.has.bind(sw.caches);
+  sw.caches.has = async () => false;
+  await assert.rejects(sw.install(), /shell is gone/);
+  sw.caches.has = has;
+  await sw.install();
+});
+
 test('a worker says its version, and takes over only when told', async () => {
   const sw = version('v1');
   const said = [];

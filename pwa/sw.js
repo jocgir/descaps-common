@@ -84,6 +84,8 @@ self.addEventListener('install', e => {
           await cache.put(url, res);
         }),
       );
+      // The worker in charge may have been tidying up a shell of the same version (tidy below): try again at a next visit.
+      if (!(await caches.has(SHELL_CACHE)) || !(await (await caches.open(SHELL_CACHE)).match('/'))) throw new Error('the shell is gone');
     })(),
   );
 });
@@ -143,11 +145,15 @@ self.addEventListener('message', e => {
   else if (type === 'PWA_TIDY') e.waitUntil(tidy());
 });
 
+/** A waiting worker that did not say its version (one from before 2.17.0): not asked, nor waited for, at every page. */
+let silent;
+
 /** The page of the version that waits to take over, if there is one: opening or reloading the app gives the newest one. */
 async function newerPage() {
   const waiting = self.registration.waiting;
-  if (!waiting) return undefined;
+  if (!waiting || waiting === silent) return undefined;
   const version = await versionOf(waiting, 1000);
+  if (!version) silent = waiting;
   if (!version || version === PWA.version || !(await caches.has(SHELLS + version))) return undefined;
   return (await caches.open(SHELLS + version)).match('/');
 }
