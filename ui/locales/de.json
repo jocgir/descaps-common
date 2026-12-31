@@ -95,6 +95,7 @@
   "lang.title": "Sprache",
   "lang.hint": "Deine Wahl begleitet dein Konto in allen Apps von descaps.ca und auf deinen anderen Geräten.",
   "lang.label": "Sprache",
+  "version": "Version vom {date} ({version})",
   "signout.title": "Geräte",
   "signout.hint": "Ein verlorenes oder verliehenes Gerät? Melde dein Konto auf allen Geräten und in allen Apps ab, auch auf diesem.",
   "signout.button": "Auf allen meinen Geräten abmelden",

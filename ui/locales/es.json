@@ -95,6 +95,7 @@
   "lang.title": "Idioma",
   "lang.hint": "Tu elección acompaña a tu cuenta en todas las aplicaciones de descaps.ca y en tus otros dispositivos.",
   "lang.label": "Idioma",
+  "version": "Versión del {date} ({version})",
   "signout.title": "Dispositivos",
   "signout.hint": "¿Un dispositivo perdido o prestado? Cierra la sesión de tu cuenta en todos los dispositivos y aplicaciones, incluido este.",
   "signout.button": "Cerrar sesión en todos mis dispositivos",

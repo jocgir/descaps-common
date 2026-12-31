@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildPwa, manifest, textsFromCatalogs, serviceWorker, offlinePage, LANGS, ICONS } from '../pwa/build.mjs';
-import { distFetch, loadServiceWorker } from '../pwa/testing.mjs';
+import { distFetch, fakePeer, loadServiceWorker } from '../pwa/testing.mjs';
 import { iconSvgs } from '../scripts/pwa-icons.mjs';
 
 const ORIGIN = 'https://pigeon.descaps.test';
@@ -250,7 +250,7 @@ test('pages: the kept shell at once, the offline page when nothing is kept, othe
   }
   assert.equal(await (await sw.fetch('/app.js?v=1')).response.text(), 'net /app.js');
   assert.equal((await sw.fetch('/robots.txt', { mode: 'navigate' })).handled, false, 'a file is not the app');
-  assert.equal((await sw.fetch('/app.js?v=2')).handled, false, "another version's file: the network");
+  await assert.rejects(sw.fetch('/app.js?v=2'), /offline/, "another version's file, kept by none: the network");
   assert.equal((await sw.fetch('https://elsewhere.test/x.js')).handled, false);
 });
 
@@ -331,6 +331,181 @@ test('a shell file no longer in the cache: the previous version is answered if n
   assert.equal(await (await sw.fetch('/app.js?v=js1')).response.text(), 'console.log(1)');
   assert.deepEqual(sw.puts, [ORIGIN + '/app.js?v=js1']);
   done();
+});
+
+// Opening or reloading gives the version that waits, and a tab of the previous one keeps its files.
+const shellOf = v => ['/', `/app.js?v=${v}`, `/chunks/fr-${v}.js`, '/offline'];
+const version = (v, o = {}) =>
+  loadServiceWorker(serviceWorker({ app: 'test', version: v, shell: shellOf(v) }), {
+    origin: ORIGIN,
+    fetch: req => new Response(`${v} ${new URL(req.url).pathname}`),
+    ...o,
+  });
+const text = async ({ handled, response }) => {
+  assert.ok(handled);
+  return response.text();
+};
+const open = sw => sw.fetch('/any/where', { mode: 'navigate' }).then(text);
+/** v1 in charge, v2 installed: they share the browser's caches. */
+async function twoWorkers() {
+  const reg = {},
+    windows = [];
+  const v1 = version('v1', { registration: reg, windows });
+  await v1.install();
+  await v1.activate();
+  const v2 = version('v2', { registration: reg, windows });
+  v2.caches.map = v1.caches.map;
+  await v2.install();
+  return { reg, windows, v1, v2 };
+}
+
+test('a page opened while a version waits is that version, with its files; the worker in charge does not change', async () => {
+  const { reg, v1 } = await twoWorkers();
+  assert.equal(await open(v1), 'v1 /');
+  reg.waiting = fakePeer('v2');
+  assert.equal(await open(v1), 'v2 /');
+  const asked = v1.requests.length;
+  assert.equal(await text(await v1.fetch('/app.js?v=v2')), 'v2 /app.js');
+  assert.equal(await text(await v1.fetch('/chunks/fr-v2.js')), 'v2 /chunks/fr-v2.js');
+  assert.equal(v1.requests.length, asked, 'nothing asked of the network: it works offline');
+  assert.equal(await text(await v1.fetch('/app.js?v=v1')), 'v1 /app.js', 'the tabs already open keep theirs');
+  assert.deepEqual(
+    reg.waiting.messages.map(m => m.type),
+    ['PWA_VERSION'],
+    'it is not made to take over',
+  );
+});
+
+test('a waiting worker that says nothing, or whose files are gone: the current version opens', async () => {
+  const { reg, v1 } = await twoWorkers();
+  reg.waiting = fakePeer(undefined);
+  assert.equal(await open(v1), 'v1 /');
+  reg.waiting = fakePeer('v3');
+  assert.equal(await open(v1), 'v1 /');
+  assert.ok(!(await v1.caches.has('test-shell-v3')));
+});
+
+test('once the new version is in charge, a tab of the previous one keeps its files until it is closed', async () => {
+  const { windows, v2 } = await twoWorkers();
+  const shells = async () => (await v2.caches.keys()).sort();
+  const both = ['test-shell-v1', 'test-shell-v2'];
+  windows.push(fakePeer('v1'), fakePeer('v2'));
+  await v2.activate();
+  await v2.message({ type: 'PWA_TIDY' });
+  assert.deepEqual(await shells(), both);
+  const asked = v2.requests.length;
+  assert.equal(await text(await v2.fetch('/chunks/fr-v1.js')), 'v1 /chunks/fr-v1.js');
+  assert.equal(await text(await v2.fetch('/app.js?v=v1')), 'v1 /app.js');
+  assert.equal(v2.requests.length, asked);
+  assert.equal(await open(v2), 'v2 /');
+  windows[0] = fakePeer(undefined); // asleep, or from before 2.17.0
+  await v2.message({ type: 'PWA_TIDY' });
+  assert.deepEqual(await shells(), both, 'a tab that does not answer keeps everything');
+  windows.shift();
+  await v2.message({ type: 'PWA_TIDY' });
+  assert.deepEqual(await shells(), ['test-shell-v2']);
+});
+
+test('tidying never touches the files of a version that is on its way, and removes one that never took over', async () => {
+  const { reg, windows, v1 } = await twoWorkers();
+  const kept = async () => {
+    await v1.message({ type: 'PWA_TIDY' });
+    return v1.caches.has('test-shell-v2');
+  };
+  windows.push(fakePeer('v1'));
+  for (const state of [{ installing: fakePeer('v2') }, { waiting: fakePeer('v2') }, { waiting: fakePeer(undefined) }]) {
+    Object.assign(reg, { installing: null, waiting: null }, state);
+    assert.ok(await kept(), Object.keys(state)[0]);
+  }
+  Object.assign(reg, { installing: null, waiting: fakePeer('v3') });
+  windows.push(fakePeer('v2'));
+  assert.ok(await kept(), 'a tab opened with it is still there');
+  windows.pop();
+  assert.ok(!(await kept()));
+});
+
+test('another version arrives while the tabs are asked: nothing is removed', async () => {
+  const { reg, windows, v1 } = await twoWorkers();
+  windows.push({
+    postMessage(data, ports) {
+      reg.waiting = fakePeer('v2');
+      ports[0].postMessage({ version: 'v1' });
+    },
+  });
+  await v1.message({ type: 'PWA_TIDY' });
+  assert.ok(await v1.caches.has('test-shell-v2'));
+});
+
+test('taking over with tabs open does not wait for their answers', async () => {
+  const { windows, v2 } = await twoWorkers();
+  windows.push(fakePeer(undefined));
+  const start = Date.now();
+  await v2.activate();
+  assert.ok(Date.now() - start < 1000);
+  assert.ok(v2.claimed);
+});
+
+test('a waiting worker that says nothing is waited for once, not at every page', async () => {
+  const { reg, v1 } = await twoWorkers();
+  reg.waiting = fakePeer(undefined);
+  await open(v1);
+  await open(v1);
+  assert.equal(reg.waiting.messages.length, 1);
+});
+
+test('back to the version in charge, or a browser that fails to say what waits: the page still opens', async () => {
+  const { reg, v1 } = await twoWorkers();
+  await (await v1.caches.open('test-shell-v1')).delete('/');
+  await (await v1.caches.open('test-shell-v1')).put('/', new Response('in charge'));
+  reg.waiting = fakePeer('v1');
+  assert.equal(await open(v1), 'in charge');
+  Object.defineProperty(reg, 'waiting', {
+    get() {
+      throw new Error('no');
+    },
+  });
+  assert.equal(await open(v1), 'in charge');
+});
+
+test('a page kept by another version in place of a script is not answered', async () => {
+  const { v1, v2 } = await twoWorkers();
+  await (await v1.caches.open('test-shell-v1')).put('/chunks/fr-v1.js', html());
+  assert.equal(await text(await v2.fetch('/chunks/fr-v1.js')), 'v2 /chunks/fr-v1.js', 'the network');
+});
+
+test('an install whose shell was removed meanwhile fails, to be tried again', async () => {
+  const sw = version('v1');
+  const has = sw.caches.has.bind(sw.caches);
+  sw.caches.has = async () => false;
+  await assert.rejects(sw.install(), /shell is gone/);
+  sw.caches.has = has;
+  await sw.install();
+});
+
+test('a worker says its version, and takes over only when told', async () => {
+  const sw = version('v1');
+  const said = [];
+  await sw.message({ type: 'PWA_VERSION' }, [{ postMessage: m => said.push({ ...m }) }]);
+  assert.deepEqual(said, [{ version: 'v1' }]);
+  assert.equal(sw.skipped, false);
+});
+
+test('index.html says its version and when it was built; the day alone is not a new version', async () => {
+  const dir = dist();
+  const read = () => readFileSync(join(dir, 'index.html'), 'utf8');
+  const { version: v } = buildPwa(dir, { ...APP, built: new Date('2026-12-30T19:05:00Z') });
+  assert.match(read(), new RegExp(`<meta name="pwa-version" content="${v}">\\n<meta name="pwa-built" content="2026-12-30T19:05:00.000Z">`));
+  assert.equal(buildPwa(dir, { ...APP, built: new Date('2026-12-31T19:05:00Z') }).version, v);
+  assert.equal(read().match(/pwa-version/g).length, 1);
+  assert.match(read(), /2026-12-31/);
+  // The previous version's page with the same scripts (only its text changed) is not this version's either.
+  const now = read();
+  writeFileSync(join(dir, 'index.html'), now.replace(v, 'another'));
+  const sw = loadServiceWorker(readFileSync(join(dir, 'sw.js'), 'utf8'), { origin: ORIGIN, fetch: distFetch(dir) });
+  await assert.rejects(sw.install(), /another version/);
+  writeFileSync(join(dir, 'index.html'), now);
+  await sw.install();
+  rmSync(dir, { recursive: true });
 });
 
 test('icons: the logo, a full maskable square and an opaque Apple icon', () => {

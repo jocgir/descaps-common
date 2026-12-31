@@ -163,11 +163,14 @@ export const REQUIRED_TAGS = [
  * (English) and manifest.<lang>.webmanifest, offline.html, sw.js, and their headers appended to _headers.
  * The shell is /, every same-origin file index.html loads (src/href), the chunks, the icons and the offline page
  * (/offline: Cloudflare Pages serves its .html files without the extension, and a redirect is never kept).
+ * index.html gets the version and the day of the build (`app.built`, a Date; now by default), which the page reads
+ * (ui/version.ts): the version is the content's, so the day alone is not a new version.
  * Returns { version, shell }.
  */
 export function buildPwa(dist, app) {
   const dir = path(dist);
-  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  // Without what an earlier run wrote in it.
+  const html = readFileSync(join(dir, 'index.html'), 'utf8').replace(/\n<meta name="pwa-(version|built)"[^>]*>/g, '');
   const missing = REQUIRED_TAGS.filter(re => !re.test(html));
   if (missing.length) throw new Error(`index.html lacks the PWA tags: ${missing.map(String).join(', ')}`);
   for (const icon of [...ICONS.map(i => i.src), APPLE_TOUCH_ICON])
@@ -189,11 +192,16 @@ export function buildPwa(dist, app) {
   const hashes = {};
   for (const url of shell) {
     const file = url === '/' ? 'index.html' : url === OFFLINE ? 'offline.html' : url.split('?')[0].slice(1);
-    const content = readFileSync(join(dir, file));
+    const content = url === '/' ? html : readFileSync(join(dir, file));
     h.update(url).update('\0').update(content).update('\0');
     if (/\.(js|css)$/.test(file)) hashes[url] = createHash('sha256').update(content).digest('hex').slice(0, 16);
   }
   const version = h.digest('hex').slice(0, 12);
+  const marks = `\n<meta name="pwa-version" content="${version}">\n<meta name="pwa-built" content="${(app.built ?? new Date()).toISOString()}">`;
+  writeFileSync(
+    join(dir, 'index.html'),
+    html.replace(REQUIRED_TAGS[0], tag => tag + marks),
+  );
   writeFileSync(join(dir, 'sw.js'), serviceWorker({ app: app.id, version, shell, hashes }));
 
   const manifests = ['/manifest.webmanifest', ...LANGS.map(l => `/manifest.${l}.webmanifest`)];

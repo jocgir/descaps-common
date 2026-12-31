@@ -95,6 +95,7 @@
   "lang.title": "Lang",
   "lang.hint": "Chwa ou swiv kont ou nan tout aplikasyon descaps.ca yo ak sou lòt aparèy ou yo.",
   "lang.label": "Lang",
+  "version": "Vèsyon {date} ({version})",
   "signout.title": "Aparèy",
   "signout.hint": "Yon aparèy ki pèdi oswa ou te prete? Dekonekte kont ou sou tout aparèy ak nan tout aplikasyon, sa a tou.",
   "signout.button": "Dekonekte m sou tout aparèy mwen yo",

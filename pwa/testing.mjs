@@ -76,11 +76,21 @@ export const distFetch = dir => req => {
   return new Response(readFileSync(join(dir, file)), { headers: { 'Content-Type': TYPES[file.split('.').pop()] ?? 'text/html' } });
 };
 
+/** A page or another worker, as a worker sees it: it says its version, or (undefined, one from before 2.17.0) nothing. */
+export const fakePeer = version => ({
+  messages: [],
+  postMessage(data, ports = []) {
+    this.messages.push(data);
+    if (version && data?.type === 'PWA_VERSION') ports[0]?.postMessage({ version });
+  },
+});
+
 /**
- * Loads a worker. `fetch(request)` answers its network requests (default: 200 with the URL as body); every request it
+ * Loads a worker. `windows` are the app's open pages and `registration` its { installing, waiting }, both to change at
+ * will (fakePeer). `fetch(request)` answers its network requests (default: 200 with the URL as body); every request it
  * makes is in `requests`. Returns install(), activate(), fetch(url | Request | init), message(data), and what it kept.
  */
-export function loadServiceWorker(source, { origin = 'https://app.descaps.test', fetch: net } = {}) {
+export function loadServiceWorker(source, { origin = 'https://app.descaps.test', fetch: net, windows = [], registration = {} } = {}) {
   const listeners = {};
   const requests = [];
   const caches = new FakeCacheStorage(origin);
@@ -95,7 +105,9 @@ export function loadServiceWorker(source, { origin = 'https://app.descaps.test',
     skipWaiting: async () => {
       skipped = true;
     },
+    registration,
     clients: {
+      matchAll: async () => [...windows],
       claim: async () => {
         claimed = true;
       },
@@ -115,6 +127,9 @@ export function loadServiceWorker(source, { origin = 'https://app.descaps.test',
     Error,
     console,
     crypto,
+    MessageChannel,
+    setTimeout,
+    clearTimeout,
     fetch: async (input, init) => {
       const req = input instanceof Request ? input : new Request(new URL(input, origin), init);
       requests.push(req);
@@ -150,7 +165,7 @@ export function loadServiceWorker(source, { origin = 'https://app.descaps.test',
     },
     install: () => dispatch('install'),
     activate: () => dispatch('activate'),
-    message: data => dispatch('message', { data }),
+    message: (data, ports = []) => dispatch('message', { data, ports }),
     /**
      * A fetch event. `input` is a path, a URL or a Request; `init` may carry mode: 'navigate' (a Request cannot).
      * Returns { handled, response }: handled is false when the worker let the browser go to the network itself.

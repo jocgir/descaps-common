@@ -17,6 +17,7 @@ export const ACCOUNT_PAGE_CSS = `
 :where(.ap-inline input) {flex:1 1 12rem;min-width:0}
 :where(.ap-field) {display:grid;gap:.25rem;margin-block:.6rem}
 :where(.ap-status) {min-height:1.2em}
+:where(.ap-version) {font-size:.85em;margin-block:1.25rem 0}
 :where(.ap-meter) {display:flex;align-items:center;gap:.6rem;margin-block:.35rem;font-size:.88em;min-height:1.2em}
 :where(.ap-bar) {display:inline-flex;gap:3px;flex:none}
 :where(.ap-bar i) {display:block;width:1.4rem;height:.35rem;border-radius:2px;background:var(--ap-line,color-mix(in srgb,currentColor 18%,transparent))}

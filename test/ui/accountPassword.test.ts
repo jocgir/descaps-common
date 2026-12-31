@@ -177,3 +177,16 @@ test('a form cancelled before the server refuses it leaves no message in another
   assert.equal(fields(), 0);
   assert.doesNotMatch(el.textContent!, /Wrong password/);
 });
+
+test('the last line says which version of the app the page runs, when its build wrote it', async () => {
+  await mount(true);
+  assert.equal(el.querySelector('.ap-version'), null);
+  page.destroy();
+  document.head.innerHTML = '<meta name="pwa-version" content="0123456789ab"><meta name="pwa-built" content="2026-12-30T17:05:00.000Z">';
+  try {
+    await mount(true);
+    assert.match(el.querySelector('.ap')!.lastElementChild!.textContent!, /^Version of December 30, 2026.* \(0123456\)$/);
+  } finally {
+    document.head.innerHTML = '';
+  }
+});
