@@ -206,14 +206,20 @@ function drag(g: HTMLElement, item: HTMLElement, list: HTMLElement, press: Point
     start = rest(item, list),
     dx = press.clientX - start.x,
     dy = press.clientY - start.y,
-    scroller = scrollerOf(list);
+    scroller = scrollerOf(list),
+    scrolls = scroller ?? g.ownerDocument.documentElement,
+    // The page's own end: the item held would push it further and further.
+    last = scrolls.scrollHeight - scrolls.clientHeight;
   let x = press.clientX,
     y = press.clientY,
     over = false;
 
   const follow = (): void => {
-    const at = rest(item, list);
-    item.style.translate = `${x - dx - at.x}px ${y - dy - at.y}px`;
+    const at = rest(item, list),
+      { left, right } = list.getBoundingClientRect(),
+      // Within the list's width, or a phone would make the page wider to show it.
+      to = Math.max(left, Math.min(right - item.offsetWidth, x - dx));
+    item.style.translate = `${to - at.x}px ${y - dy - at.y}px`;
   };
   const seek = (): void => {
     const to = landing(list, item, x - dx, y - dy);
@@ -253,9 +259,11 @@ function drag(g: HTMLElement, item: HTMLElement, list: HTMLElement, press: Point
     const box = scroller?.getBoundingClientRect(),
       top = Math.max(0, box?.top ?? 0),
       bottom = Math.min(win.innerHeight, box?.bottom ?? win.innerHeight),
-      by = y < top + EDGE ? y - top - EDGE : Math.max(0, y - bottom + EDGE);
-    if (by) {
-      (scroller ?? win).scrollBy({ top: Math.max(-1, Math.min(1, by / EDGE)) * SPEED, behavior: 'instant' });
+      by = y < top + EDGE ? y - top - EDGE : Math.max(0, y - bottom + EDGE),
+      was = scrolls.scrollTop,
+      to = Math.min(Math.max(was, last), was + Math.max(-1, Math.min(1, by / EDGE)) * SPEED);
+    if (by && to !== was) {
+      scrolls.scrollTo({ top: to, behavior: 'instant' });
       seek();
     }
     win.requestAnimationFrame(edges);
@@ -281,6 +289,8 @@ function drag(g: HTMLElement, item: HTMLElement, list: HTMLElement, press: Point
   );
   win.addEventListener('pointerup', e => e.pointerId === press.pointerId && end(true), on);
   win.addEventListener('pointercancel', e => e.pointerId === press.pointerId && end(false), on);
+  // The wheel, meanwhile.
+  win.addEventListener('scroll', seek, on);
   win.addEventListener('blur', e => e.target === win && end(false), on);
   // A long press opens a menu on Android, which would take the finger away.
   win.addEventListener('contextmenu', e => e.preventDefault(), on);
