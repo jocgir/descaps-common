@@ -69,6 +69,8 @@
   "account.passwordPwned": "Questa password compare in violazioni di dati note: gli attaccanti la provano per prima. Scegline un'altra.",
   "account.signInRequired": "Accedi per continuare.",
   "account.langInvalid": "Lingua sconosciuta",
+  "account.birthDateInvalid": "Questa data di nascita non è valida",
+  "account.birthDateFuture": "La data di nascita non può essere nel futuro",
   "account.imageTooBig": "Questa immagine è troppo pesante (al massimo {kb} KB)",
   "account.imageType": "Questa immagine non è in un formato accettato",
   "account.tooManyImages": "Un account ha al massimo {max} immagini. Rimuovine prima una.",

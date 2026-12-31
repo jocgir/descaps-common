@@ -69,6 +69,8 @@
   "account.passwordPwned": "Ce mot de passe apparaît dans des fuites de données connues : des pirates l'essaient en premier. Choisissez-en un autre.",
   "account.signInRequired": "Connectez-vous pour continuer.",
   "account.langInvalid": "Langue inconnue",
+  "account.birthDateInvalid": "Cette date de naissance n'est pas valide",
+  "account.birthDateFuture": "La date de naissance ne peut pas être dans le futur",
   "account.imageTooBig": "Cette image est trop lourde (au plus {kb} Ko)",
   "account.imageType": "Cette image n'est pas dans un format accepté",
   "account.tooManyImages": "Un compte a au plus {max} images. Retirez-en une d'abord.",
