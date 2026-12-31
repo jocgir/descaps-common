@@ -435,7 +435,7 @@ test('account emails: one descaps-wide key, encrypted in the database; simulated
   );
 });
 
-test('migrations 0002, 0003 and 0004 on a 1.2.0 database: accounts, addresses and sessions keep working', async () => {
+test('migrations 0002 to 0005 on a 1.2.0 database: accounts, addresses and sessions keep working', async () => {
   const raw = new DatabaseSync(':memory:');
   raw.exec(`CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, created TEXT NOT NULL, lang TEXT);
     CREATE TABLE sessions (hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created TEXT NOT NULL, seen TEXT NOT NULL, agent TEXT);
@@ -459,6 +459,7 @@ test('migrations 0002, 0003 and 0004 on a 1.2.0 database: accounts, addresses an
   );
   raw.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/accounts\.test\.ts$/, 'migrations/0003-account-center.sql'), 'utf8'));
   raw.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/accounts\.test\.ts$/, 'migrations/0004-passkeys.sql'), 'utf8'));
+  raw.exec(readFileSync(fileURLToPath(import.meta.url).replace(/test\/accounts\.test\.ts$/, 'migrations/0005-birth-date.sql'), 'utf8'));
   assert.deepEqual(
     raw
       .prepare('SELECT pw_ver, image_id FROM accounts')

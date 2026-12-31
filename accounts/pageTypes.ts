@@ -77,6 +77,8 @@ export interface AccountPageView extends AccountImages {
   /** An old account without a confirmed address: the page asks for one first. */
   needsEmail: boolean;
   lang: Lang | null;
+  /** The person's own date of birth, YYYY-MM-DD; null: none given; absent: the database cannot keep one yet. */
+  birthDate?: string | null;
   app: AppId;
   maxImages: number;
   passwordMin: number;

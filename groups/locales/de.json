@@ -69,6 +69,8 @@
   "account.passwordPwned": "Dieses Passwort kommt in bekannten Datenlecks vor: Angreifer probieren es zuerst. Wähle ein anderes.",
   "account.signInRequired": "Melde dich an, um fortzufahren.",
   "account.langInvalid": "Unbekannte Sprache",
+  "account.birthDateInvalid": "Dieses Geburtsdatum ist ungültig",
+  "account.birthDateFuture": "Das Geburtsdatum darf nicht in der Zukunft liegen",
   "account.imageTooBig": "Dieses Bild ist zu groß (höchstens {kb} KB)",
   "account.imageType": "Dieses Bild hat kein zulässiges Format",
   "account.tooManyImages": "Ein Konto hat höchstens {max} Bilder. Entferne zuerst eines.",

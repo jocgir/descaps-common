@@ -69,6 +69,8 @@
   "account.passwordPwned": "यह पासवर्ड ज्ञात डेटा लीक में मौजूद है: हमलावर इसे सबसे पहले आज़माते हैं। कोई दूसरा चुनें।",
   "account.signInRequired": "जारी रखने के लिए साइन इन करें।",
   "account.langInvalid": "अज्ञात भाषा",
+  "account.birthDateInvalid": "यह जन्म तिथि मान्य नहीं है",
+  "account.birthDateFuture": "जन्म तिथि भविष्य की नहीं हो सकती",
   "account.imageTooBig": "यह छवि बहुत बड़ी है (अधिकतम {kb} KB)",
   "account.imageType": "यह छवि स्वीकृत प्रारूप में नहीं है",
   "account.tooManyImages": "एक खाते में अधिकतम {max} छवियाँ हो सकती हैं। पहले एक हटाएँ।",

@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   pw_iter INTEGER,                     -- its iteration count
   pw_ver INTEGER,                      -- how it was hashed: NULL/0 = the password itself, 1 = peppered (HMAC first)
   image_id TEXT,                       -- the default image (account_images.id), NULL = none
-  passkey_asked TEXT                   -- when a passkey was offered after a sign-in by code (once); NULL = never
+  passkey_asked TEXT,                  -- when a passkey was offered after a sign-in by code (once); NULL = never
+  birth_date TEXT                      -- the person's date of birth, YYYY-MM-DD, optional; private: only ever read for the person signed in
 );
 
 -- An account's confirmed addresses (only confirmed ones: an address waiting for its code is an account_codes row).

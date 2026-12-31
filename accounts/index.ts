@@ -10,6 +10,7 @@ export * from './mail.ts';
 export * from './passwordRules.ts';
 export * from './pwned.ts';
 export * from './images.ts';
+export { BIRTH_DATE_MIN, cleanBirthDate, sessionBirthDate, setBirthDate } from './birthDate.ts';
 export * from './notices.ts';
 export * from './passkeys.ts';
 export * from './api.ts';
