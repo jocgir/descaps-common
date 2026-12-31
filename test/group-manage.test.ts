@@ -13,7 +13,6 @@ import {
   draftsOf,
   subgroupsBody,
   subgroupsChanged,
-  move,
 } from '../ui/groupManageLogic.ts';
 
 const T = '2026-01-01T00:00:00.000Z';
@@ -285,18 +284,17 @@ test('screen: the change sent for a member', () => {
 });
 
 test('screen: sub-groups drafted, reordered, sent only when changed', () => {
-  let d = draftsOf(V);
+  const d = draftsOf(V);
   assert.equal(subgroupsChanged(d, V), false);
   d.push({ id: '', name: ' Adults ', members: ['jules', 'kim', 'gone'] });
   assert.equal(subgroupsChanged(d, V), true);
-  d = move(d, 1, 0);
+  d.reverse();
   assert.deepEqual(subgroupsBody(d, V), {
     families: [
       { name: 'Adults', members: ['jules', 'kim'] },
       { id: 'f1', name: 'Kids', members: ['luc'] },
     ],
   });
-  assert.deepEqual(move([1, 2, 3], 0, 5), [1, 2, 3]);
   d[1].members.reverse();
   assert.equal(subgroupsChanged([d[1]], V), false, 'the order of members does not count');
 });

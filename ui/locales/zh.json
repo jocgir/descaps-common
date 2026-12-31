@@ -186,8 +186,6 @@
   "manage.subgroups.none": "目前还没有子群组。",
   "manage.subgroups.name": "子群组名称",
   "manage.subgroups.membersOf": "{name} 的成员",
-  "manage.subgroups.up": "上移 {name}",
-  "manage.subgroups.down": "下移 {name}",
   "manage.subgroups.delete": "删除",
   "manage.subgroups.add": "添加子群组",
   "manage.subgroups.save": "保存子群组",

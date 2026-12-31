@@ -186,8 +186,6 @@
   "manage.subgroups.none": "Подгрупп пока нет.",
   "manage.subgroups.name": "Название подгруппы",
   "manage.subgroups.membersOf": "Участники: {name}",
-  "manage.subgroups.up": "Поднять: {name}",
-  "manage.subgroups.down": "Опустить: {name}",
   "manage.subgroups.delete": "Удалить",
   "manage.subgroups.add": "Добавить подгруппу",
   "manage.subgroups.save": "Сохранить подгруппы",
