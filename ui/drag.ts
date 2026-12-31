@@ -64,11 +64,11 @@ export function renameHandle(g: Element, lang: LangChoice, name: string): void {
  * and .dragging win. --drag-bg is what is behind an item while it is held.
  */
 export const DRAG_CSS = `
-.grip {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.grip {cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .dragging {position:relative;z-index:10;transition:none}
 .sorting {overflow-anchor:none}
 :root:has(.sorting), :root:has(.sorting) * {cursor:grabbing!important;user-select:none;-webkit-user-select:none}
-:where(.grip) {flex:none;min-width:2.75rem;min-height:2.75rem;padding:0;border:0;background:none;color:inherit;font-size:1.35rem;line-height:1;cursor:grab}
+:where(.grip) {flex:none;min-width:2.75rem;min-height:2.75rem;padding:0;border:0;background:none;color:inherit;font-size:1.35rem;line-height:1}
 :where(.dragging) {background:var(--drag-bg,Canvas);box-shadow:0 6px 22px rgb(0 0 0/.25)}
 .drag-said {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 `;
