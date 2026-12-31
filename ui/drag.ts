@@ -249,7 +249,7 @@ function drag(g: HTMLElement, item: HTMLElement, list: HTMLElement, press: Point
     say(item, list);
     void report(item, list);
   };
-  /** Near the top or the bottom, what scrolls does, faster the nearer. */
+  /** Near the top or the bottom, what scrolls does, faster the nearer, while there is more of the list that way. */
   const edges = (): void => {
     if (over) return;
     if (!item.isConnected) {
@@ -260,8 +260,11 @@ function drag(g: HTMLElement, item: HTMLElement, list: HTMLElement, press: Point
       top = Math.max(0, box?.top ?? 0),
       bottom = Math.min(win.innerHeight, box?.bottom ?? win.innerHeight),
       by = y < top + EDGE ? y - top - EDGE : Math.max(0, y - bottom + EDGE),
+      // No further than the end of the list: it would be dropped out of sight.
+      all = list.getBoundingClientRect(),
+      room = Math.max(0, by < 0 ? top + EDGE - all.top : all.bottom - bottom + EDGE),
       was = scrolls.scrollTop,
-      to = Math.min(Math.max(was, last), was + Math.max(-1, Math.min(1, by / EDGE)) * SPEED);
+      to = Math.min(Math.max(was, last), was + Math.sign(by) * Math.min(room, Math.min(1, Math.abs(by) / EDGE) * SPEED));
     if (by && to !== was) {
       scrolls.scrollTo({ top: to, behavior: 'instant' });
       seek();
