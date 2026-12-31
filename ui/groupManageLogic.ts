@@ -110,11 +110,3 @@ export function subgroupsChanged(drafts: SubgroupDraft[], v: ManageView): boolea
     JSON.stringify(l.map(f => [f.id, f.name.trim(), [...f.members].sort()]));
   return key(drafts) !== key(draftsOf(v));
 }
-/** Moves an item of a list (the sub-groups' order). */
-export function move<T>(list: T[], from: number, to: number): T[] {
-  const out = [...list];
-  if (from < 0 || from >= out.length || to < 0 || to >= out.length) return out;
-  const [x] = out.splice(from, 1);
-  out.splice(to, 0, x);
-  return out;
-}

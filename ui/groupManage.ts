@@ -12,6 +12,7 @@ import type { AccountPageClasses } from './accountPage.ts';
 import { loadGroupTexts, groupText, type GroupTextKey } from './groupText.ts';
 import { addAccountStyles } from './accountStyles.ts';
 import { addGroupStyles } from './groupStyles.ts';
+import { enableDrag, handle, onSort, renameHandle } from './drag.ts';
 import {
   splitMembers,
   memberTags,
@@ -20,7 +21,6 @@ import {
   draftsOf,
   subgroupsBody,
   subgroupsChanged,
-  move,
   memberById,
   type SubgroupDraft,
 } from './groupManageLogic.ts';
@@ -79,6 +79,7 @@ export interface GroupManageOptions {
   addedText?: (view: ManageView, name: string) => string | null;
 }
 
+let mounts = 0;
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 async function defaultRequest<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<T> {
@@ -126,6 +127,16 @@ export async function mountGroupManager(
     open: string | null = null,
     drafts: SubgroupDraft[] = [],
     unbind: (() => void)[] = [];
+  // Each draft keeps its own key while it is edited, whatever its place: a move changes nothing else on the page.
+  const keys = new WeakMap<SubgroupDraft, string>(),
+    sortName = `gm-sub-${++mounts}`;
+  let drafted = 0;
+  const keyOf = (d: SubgroupDraft): string => {
+    if (!keys.has(d)) keys.set(d, String(++drafted));
+    return keys.get(d)!;
+  };
+  const draftAt = (key: string | undefined): SubgroupDraft | undefined => drafts.find(d => keyOf(d) === key);
+  const subName = (d: SubgroupDraft): string => d.name.trim() || text('manage.subgroups.name');
 
   const status = (t: string, error = false): void => {
     if (o.notify) {
@@ -247,17 +258,18 @@ export async function mountGroupManager(
         )
         .join('')}</ul></section>`
         : '';
-    const item = (d: SubgroupDraft, i: number): string => `<li ${cls('gm-row gm-sub', c.row)} data-sub="${i}">
-      <div class="ap-inline"><label class="ap-sr" for="gm-sub-${i}">${T('manage.subgroups.name')}</label>
+    const item = (d: SubgroupDraft): string => {
+      const i = keyOf(d);
+      return `<li ${cls('gm-row gm-sub', c.row)} data-key="${i}">
+      <div class="ap-inline">${drafts.length > 1 ? handle(o.lang, subName(d)) : ''}<label class="ap-sr" for="gm-sub-${i}">${T('manage.subgroups.name')}</label>
         <input id="gm-sub-${i}" ${cls('', c.input)} type="text" maxlength="40" value="${esc(d.name)}" placeholder="${T('manage.subgroups.name')}" data-gm="sub-name" data-i="${i}">
-        <button type="button" ${cls('', c.small)} data-gm="sub-up" data-i="${i}"${i ? '' : ' disabled'} aria-label="${T('manage.subgroups.up', { name: d.name })}">↑</button>
-        <button type="button" ${cls('', c.small)} data-gm="sub-down" data-i="${i}"${i < drafts.length - 1 ? '' : ' disabled'} aria-label="${T('manage.subgroups.down', { name: d.name })}">↓</button>
         <button type="button" ${cls('', c.small)} data-gm="sub-delete" data-i="${i}">${T('manage.subgroups.delete')}</button></div>
       <fieldset class="gm-boxes"><legend class="ap-sr">${T('manage.subgroups.membersOf', { name: d.name })}</legend>
         ${people.map(m => `<label class="gm-check"><input type="checkbox" data-gm="sub-member" data-i="${i}" value="${esc(m.id)}"${d.members.includes(m.id) ? ' checked' : ''}> <span>${esc(m.name)}</span></label>`).join('')}</fieldset></li>`;
+    };
     return `<section ${cls('ap-section', c.section)} aria-labelledby="gm-h-sub"><h2 id="gm-h-sub" ${cls('', c.heading)}>${T('manage.subgroups.title')}</h2>
       <p ${cls('', c.hint)}>${T('manage.subgroups.hint')}</p>
-      ${drafts.length ? `<ul class="gm-list">${drafts.map(item).join('')}</ul>` : `<p ${cls('', c.hint)}>${T('manage.subgroups.none')}</p>`}
+      ${drafts.length ? `<ul class="gm-list" data-sort="${sortName}">${drafts.map(item).join('')}</ul>` : `<p ${cls('', c.hint)}>${T('manage.subgroups.none')}</p>`}
       <p ${cls('ap-error', c.error)} role="alert" data-gm-err="sub"></p>
       <div class="ap-inline"><button type="button" ${cls('', c.secondary)} data-gm="sub-add">${T('manage.subgroups.add')}</button>
         <button type="button" ${cls('', c.button)} data-gm="sub-save"${subgroupsChanged(drafts, v) ? '' : ' disabled'}>${T('manage.subgroups.save')}</button></div></section>`;
@@ -332,8 +344,7 @@ export async function mountGroupManager(
   const onClick = (e: Event): void => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button[data-gm]');
     if (!b || !el.contains(b) || !view) return;
-    const id = b.dataset.id,
-      i = Number(b.dataset.i);
+    const id = b.dataset.id;
     const subErr = () => el.querySelector('[data-gm-err="sub"]');
     switch (b.dataset.gm) {
       case 'open':
@@ -370,18 +381,8 @@ export async function mountGroupManager(
         draw();
         [...el.querySelectorAll<HTMLInputElement>('[data-gm="sub-name"]')].at(-1)?.focus();
         break;
-      case 'sub-up':
-        drafts = move(drafts, i, i - 1);
-        draw();
-        el.querySelector<HTMLElement>(`[data-gm="sub-up"][data-i="${i - 1}"]:not([disabled])`)?.focus();
-        break;
-      case 'sub-down':
-        drafts = move(drafts, i, i + 1);
-        draw();
-        el.querySelector<HTMLElement>(`[data-gm="sub-down"][data-i="${i + 1}"]:not([disabled])`)?.focus();
-        break;
       case 'sub-delete':
-        drafts.splice(i, 1);
+        drafts = drafts.filter(d => keyOf(d) !== b.dataset.i);
         draw();
         el.querySelector<HTMLElement>('#gm-h-sub')?.focus();
         break;
@@ -399,13 +400,20 @@ export async function mountGroupManager(
   const onInput = (e: Event): void => {
     const x = e.target as HTMLInputElement;
     if (!el.contains(x) || !view) return;
-    const d = drafts[Number(x.dataset.i)];
-    if (x.dataset.gm === 'sub-name' && d) d.name = x.value;
-    else if (x.dataset.gm === 'sub-member' && d)
+    const d = draftAt(x.dataset.i);
+    if (x.dataset.gm === 'sub-name' && d) {
+      d.name = x.value;
+      const g = x.closest('li')?.querySelector('.grip');
+      if (g) renameHandle(g, o.lang, subName(d));
+    } else if (x.dataset.gm === 'sub-member' && d)
       d.members = x.checked ? [...new Set([...d.members, x.value])] : d.members.filter(m => m !== x.value);
     else return;
+    saveable();
+  };
+  /** « Save the sub-groups » waits for a change. */
+  const saveable = (): void => {
     const save = el.querySelector<HTMLButtonElement>('[data-gm="sub-save"]');
-    if (save) save.disabled = !subgroupsChanged(drafts, view);
+    if (save) save.disabled = !subgroupsChanged(drafts, view!);
   };
   const onSubmit = (e: Event): void => {
     const f = (e.target as Element).closest<HTMLFormElement>('form[data-gm]');
@@ -454,6 +462,11 @@ export async function mountGroupManager(
         break;
     }
   };
+  enableDrag(el.ownerDocument);
+  const offSort = onSort(sortName, order => {
+    drafts = order.map(k => draftAt(k)!);
+    saveable();
+  });
   el.addEventListener('click', onClick);
   el.addEventListener('input', onInput);
   el.addEventListener('change', onInput);
@@ -468,6 +481,7 @@ export async function mountGroupManager(
     view: () => view,
     destroy: () => {
       for (const u of unbind) u();
+      offSort();
       el.removeEventListener('click', onClick);
       el.removeEventListener('input', onInput);
       el.removeEventListener('change', onInput);

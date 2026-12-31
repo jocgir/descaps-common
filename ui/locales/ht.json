@@ -186,8 +186,6 @@
   "manage.subgroups.none": "Poko gen sou-gwoup.",
   "manage.subgroups.name": "Non sou-gwoup la",
   "manage.subgroups.membersOf": "Manm {name}",
-  "manage.subgroups.up": "Monte {name}",
-  "manage.subgroups.down": "Desann {name}",
   "manage.subgroups.delete": "Siprime",
   "manage.subgroups.add": "Ajoute yon sou-gwoup",
   "manage.subgroups.save": "Anrejistre sou-gwoup yo",

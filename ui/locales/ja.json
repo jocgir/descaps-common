@@ -186,8 +186,6 @@
   "manage.subgroups.none": "まだサブグループはありません。",
   "manage.subgroups.name": "サブグループ名",
   "manage.subgroups.membersOf": "{name} のメンバー",
-  "manage.subgroups.up": "{name} を上へ",
-  "manage.subgroups.down": "{name} を下へ",
   "manage.subgroups.delete": "削除",
   "manage.subgroups.add": "サブグループを追加",
   "manage.subgroups.save": "サブグループを保存",

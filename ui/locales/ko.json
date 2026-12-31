@@ -186,8 +186,6 @@
   "manage.subgroups.none": "아직 하위 그룹이 없습니다.",
   "manage.subgroups.name": "하위 그룹 이름",
   "manage.subgroups.membersOf": "{name}의 멤버",
-  "manage.subgroups.up": "{name} 위로 이동",
-  "manage.subgroups.down": "{name} 아래로 이동",
   "manage.subgroups.delete": "삭제",
   "manage.subgroups.add": "하위 그룹 추가",
   "manage.subgroups.save": "하위 그룹 저장",

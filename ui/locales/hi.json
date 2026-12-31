@@ -186,8 +186,6 @@
   "manage.subgroups.none": "अभी कोई उप-समूह नहीं है।",
   "manage.subgroups.name": "उप-समूह का नाम",
   "manage.subgroups.membersOf": "{name} के सदस्य",
-  "manage.subgroups.up": "{name} को ऊपर करें",
-  "manage.subgroups.down": "{name} को नीचे करें",
   "manage.subgroups.delete": "हटाएँ",
   "manage.subgroups.add": "उप-समूह जोड़ें",
   "manage.subgroups.save": "उप-समूह सहेजें",

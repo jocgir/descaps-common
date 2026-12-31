@@ -186,8 +186,6 @@
   "manage.subgroups.none": "No sub-groups yet.",
   "manage.subgroups.name": "Sub-group name",
   "manage.subgroups.membersOf": "Members of {name}",
-  "manage.subgroups.up": "Move {name} up",
-  "manage.subgroups.down": "Move {name} down",
   "manage.subgroups.delete": "Delete",
   "manage.subgroups.add": "Add a sub-group",
   "manage.subgroups.save": "Save the sub-groups",
